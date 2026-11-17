@@ -2,10 +2,9 @@ import java.io.IOException;
 import java.util.concurrent.BlockingQueue;
 
 /**
- * Thread "input": hanya membaca tombol lalu memasukkannya ke antrean.
- * Tidak mengubah data permainan, itu tugas thread game loop.
- * Sementara membaca System.in (ketik huruf lalu Enter).
- * xxx: ganti dengan library terminal (JLine atau Lanterna) setelah diputuskan.
+ * Thread "input": baca tombol, masukkan ke antrean. Tidak mengubah data game.
+ * Sementara baca System.in (ketik huruf lalu Enter).
+ * xxx: ganti ke library terminal (JLine atau Lanterna) setelah diputuskan.
  */
 public class InputHandler implements InputSource, Runnable {
     private final BlockingQueue<Character> inputQueue;

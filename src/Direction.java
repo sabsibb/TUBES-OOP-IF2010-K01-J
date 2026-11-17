@@ -1,4 +1,4 @@
-/** Empat arah gerak di grid. Baris bertambah ke bawah, kolom bertambah ke kanan. */
+/** Empat arah gerak di grid. Baris naik ke bawah, kolom naik ke kanan. */
 public enum Direction {
     UP(-1, 0),
     DOWN(1, 0),

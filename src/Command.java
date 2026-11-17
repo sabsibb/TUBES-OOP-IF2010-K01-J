@@ -1,4 +1,4 @@
-/** Satu aksi dari tombol. Dibuat oleh KeyMap, dijalankan GameLoop lewat method di Game. */
+/** Satu aksi dari tombol. Dipilih KeyMap, dijalankan GameLoop. */
 public interface Command {
     void execute(Game game);
 }

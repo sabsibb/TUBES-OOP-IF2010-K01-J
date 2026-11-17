@@ -1,4 +1,4 @@
-/** Kelas dasar semua objek yang punya posisi di grid (Player, Enemy, Boss, dst). */
+/** Kelas dasar objek yang punya posisi di grid (Player, Enemy, Boss). */
 public abstract class Entity implements Updatable {
     private Position position;
     private boolean active = true;

@@ -1,4 +1,4 @@
-/** Koordinat satu tile di grid (immutable). */
+/** Koordinat satu tile di grid. */
 public record Position(int row, int col) {
 
     /** Posisi satu langkah ke arah d. */

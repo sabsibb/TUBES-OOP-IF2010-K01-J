@@ -1,4 +1,4 @@
-/** Kondisi besar permainan. */
+/** Kondisi permainan. */
 public enum GameState {
     MENU,
     PLAYING,

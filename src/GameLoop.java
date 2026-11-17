@@ -1,9 +1,8 @@
 import java.util.concurrent.BlockingQueue;
 
 /**
- * Thread "game-loop": tiap tick (50 ms) mengambil tombol dari antrean, memperbarui game,
- * lalu (nanti) menggambar. Semua perubahan data permainan terjadi di thread ini,
- * jadi tidak perlu lock.
+ * Thread "game-loop": tiap 50 ms ambil tombol dari antrean, update game, lalu gambar.
+ * Data game hanya diubah di thread ini, jadi tidak perlu lock.
  */
 public class GameLoop implements Runnable {
     private static final long TICK_MILLIS = 50;
@@ -12,7 +11,7 @@ public class GameLoop implements Runnable {
     private final BlockingQueue<Character> inputQueue;
     private volatile boolean running = false;
 
-    // TODO: renderer (milik Kei) dan keyMap (milik A) menyusul
+    // TODO: renderer (Kei) dan keyMap
 
     public GameLoop(Game game, BlockingQueue<Character> inputQueue) {
         this.game = game;
