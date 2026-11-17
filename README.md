@@ -17,9 +17,9 @@ Status: Milestone 1 (kerangka kelas dan dokumen). Logika game menyusul di Milest
 
 ## Persyaratan
 
-- JDK xxx atau lebih baru
+- JDK (versi nanti diisi)
 - make
-- Library terminal xxx (JLine atau Lanterna), taruh jar-nya di `lib/`
+- Library terminal (nanti diisi: JLine atau Lanterna), taruh jar-nya di `lib/`
 
 Di Windows, pakai WSL atau Git Bash.
 
@@ -45,7 +45,7 @@ Clean (hapus hasil compile):
 make clean
 ```
 
-Kelas utama: `Main` (xxx, ikut keputusan tim soal package). Kalau pakai package: `make run MAIN=xxx.Main`.
+Kelas utama: `Main` (nanti diubah kalau pakai package). Kalau pakai package: `make run MAIN=nama.Main`.
 
 ## Kontrol
 

@@ -1,11 +1,8 @@
 import java.io.IOException;
 import java.util.concurrent.BlockingQueue;
 
-/**
- * Thread "input": baca tombol, masukkan ke antrean. Tidak mengubah data game.
- * Sementara baca System.in (ketik huruf lalu Enter).
- * xxx: ganti ke library terminal (JLine atau Lanterna) setelah diputuskan.
- */
+// thread input: baca tombol lalu masukkan ke antrean
+// sementara pakai System.in, nanti diganti library terminal
 public class InputHandler implements InputSource, Runnable {
     private final BlockingQueue<Character> inputQueue;
     private Thread thread;

@@ -1,15 +1,10 @@
-/**
- * Pintu utama permainan. Command cukup memanggil method di sini.
- * Kerangka M1: baru state dan timer. Player, peta, bomb, dan musuh menyusul
- * setelah kelas Kei, Jevon, dan Farrel ada.
- */
+// pintu utama game, baru state dan timer
 public class Game implements Updatable, Resettable {
     private final GameTimer timer = new GameTimer();
     private GameState gameState = GameState.MENU;
     private boolean exitRequested = false;
 
-    // TODO: currentMap, players, enemyManager, bombSystem, powerUpSpawner, score,
-    //       highScoreBoard, playerCount, mapPath, errorMessage (lihat class diagram A)
+    // nanti: atribut lain (peta, player, bomb, musuh, skor)
 
     @Override
     public void update(double dt) {
@@ -18,12 +13,12 @@ public class Game implements Updatable, Resettable {
         }
         timer.update(dt);
         checkEnd();
-        // TODO: player, bomb, enemy, map
+        // nanti: update player, bomb, musuh, peta
     }
 
     @Override
     public void reset() {
-        // TODO: buat ulang semua objek dari file peta
+        // nanti: buat ulang dari file peta
         timer.reset();
         gameState = GameState.PLAYING;
     }
@@ -36,7 +31,7 @@ public class Game implements Updatable, Resettable {
         }
     }
 
-    /** Sementara: mulai game tanpa peta, buat coba state dan timer. */
+    // sementara, buat coba
     public void startForTesting() {
         timer.reset();
         gameState = GameState.PLAYING;
@@ -50,7 +45,7 @@ public class Game implements Updatable, Resettable {
         if (timer.isExpired()) {
             gameState = GameState.LOSE;
         }
-        // TODO: kondisi menang dan kalah (nyawa habis)
+        // nanti: cek menang dan kalah
     }
 
     public GameState getGameState() {

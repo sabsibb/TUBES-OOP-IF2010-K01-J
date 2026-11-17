@@ -1,4 +1,4 @@
-/** Kondisi permainan. */
+// kondisi game
 public enum GameState {
     MENU,
     PLAYING,

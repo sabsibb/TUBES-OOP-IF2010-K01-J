@@ -1,6 +1,6 @@
-/** Timer hitung mundur. Berhenti saat pause karena update() hanya jalan saat PLAYING. */
+// timer mundur
 public class GameTimer implements Updatable, Resettable {
-    // F00.2 butir 6: timer dimulai dari 300 detik
+    // 300 detik sesuai spek
     private static final double DURATION_SECONDS = 300;
 
     private double remaining = DURATION_SECONDS;

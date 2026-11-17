@@ -1,4 +1,4 @@
-/** Sumber tombol: terminal (InputHandler) atau GUI (bonus). */
+// sumber tombol
 public interface InputSource {
     void start();
 

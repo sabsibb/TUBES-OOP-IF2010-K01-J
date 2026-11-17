@@ -10,7 +10,7 @@ SRC_DIR := src
 OUT_DIR := out
 LIB_DIR := lib
 MAIN    ?= Main
-# xxx: isi versi Java terendah di tim setelah disepakati
+# nanti diisi versi Java tim
 RELEASE ?=
 
 # semua .jar di lib/ masuk classpath
