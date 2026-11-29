@@ -23,7 +23,6 @@ public class TerminalRenderer implements Renderer {
 
     private final Screen screen;
     private final MenuScreen menuScreen;
-    // nanti: mapMaker (B03)
 
     public TerminalRenderer(Screen screen, MenuScreen menu) {
         this.screen = screen;
@@ -41,7 +40,9 @@ public class TerminalRenderer implements Renderer {
             row = drawHud(g, game, row + 1);
             row++;
         }
-        // nanti: layar MAP_MAKER (B03)
+        if (s == GameState.MAP_MAKER) {
+            row = drawMapMaker(g, row) + 1;
+        }
         for (String line : menuScreen.getLines(game)) {
             g.putString(0, row++, line);
         }
@@ -75,6 +76,22 @@ public class TerminalRenderer implements Renderer {
         return top + GameMap.ROWS;
     }
 
+    // peta yang sedang diedit, petak di bawah kursor diberi kurung [ ]
+    private int drawMapMaker(TextGraphics g, int top) {
+        MapMaker maker = menuScreen.getMapMaker();
+        char[][] cells = maker.getCells();
+        Position cursor = maker.getCursor();
+        for (int r = 0; r < cells.length; r++) {
+            StringBuilder line = new StringBuilder();
+            for (int c = 0; c < cells[r].length; c++) {
+                boolean here = cursor.row() == r + 1 && cursor.col() == c + 1;
+                line.append(here ? '[' : ' ').append(cells[r][c]).append(here ? ']' : ' ');
+            }
+            g.putString(0, top + r, line.toString());
+        }
+        return top + cells.length;
+    }
+
     private int drawHud(TextGraphics g, Game game, int row) {
         StringBuilder hud = new StringBuilder();
         hud.append("Waktu: ").append(game.getTimer().getRemainingSeconds()).append(" s");
@@ -84,7 +101,7 @@ public class TerminalRenderer implements Renderer {
         return row;
     }
 
-    // simbol benda yang menimpa peta; yang ditambah belakangan menang
+    // simbol benda yang menimpa peta, yang ditambah belakangan menang
     private Map<Position, Character> overlay(Game game) {
         Map<Position, Character> over = new HashMap<>();
         // nanti: power-up dari game.getPowerUpSpawner() (Jevon)

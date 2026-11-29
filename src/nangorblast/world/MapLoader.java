@@ -26,12 +26,17 @@ public class MapLoader {
     }
 
     public static GameMap load(String path) throws InvalidMapException {
+        return createDefault().read(path);
+    }
+
+    // loader dengan semua tile yang dipakai peta E, juga dipakai MapMaker untuk validasi
+    public static MapLoader createDefault() {
         TileFactory f = new TileFactory();
-        // nanti diganti SwitchTile::new, GateTile::new, LaserTrapTile::new
+        // sementara sampai tile Farrel ada, nanti diganti SwitchTile::new, GateTile::new, LaserTrapTile::new
         f.register('S', FloorTile::new);
         f.register('G', FloorTile::new);
         f.register('L', FloorTile::new);
-        return new MapLoader(f, new MapValidator()).read(path);
+        return new MapLoader(f, new MapValidator());
     }
 
     public GameMap read(String path) throws InvalidMapException {

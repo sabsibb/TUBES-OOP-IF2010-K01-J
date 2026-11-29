@@ -7,9 +7,11 @@ import nangorblast.core.GameState;
 import nangorblast.engine.Game;
 import nangorblast.engine.KeyMap;
 import nangorblast.engine.ScoreEntry;
+import nangorblast.world.MapLoader;
 
 // isi layar menu, pause, dan akhir permainan, serta membaca pilihan pemain
 public class MenuScreen {
+    private static final String CUSTOM_MAP_PATH = "config/maps/custom.txt";
     private static final String[] MAIN_OPTIONS = {
         "Start Game",
         "Start Game (2 pemain)",
@@ -35,6 +37,7 @@ public class MenuScreen {
     private static final String[] RESULT_OPTIONS = {"Main lagi", "Kembali ke menu utama", "Exit"};
     private static final MenuAction[] RESULT_ACTIONS = {MenuAction.RESTART, MenuAction.BACK_TO_MENU, MenuAction.EXIT};
 
+    private final MapMaker mapMaker = new MapMaker(MapLoader.createDefault());
     private MenuPage page = MenuPage.MAIN;
     private int selected = 0;
     private String inputError;
@@ -54,8 +57,7 @@ public class MenuScreen {
             case LOSE:
                 return choose(k, RESULT_ACTIONS);
             case MAP_MAKER:
-                // nanti: diteruskan ke mapMaker.handleKey(k) (B03)
-                return (k == KeyMap.ESC) ? MenuAction.CLOSE_MAP_MAKER : MenuAction.NONE;
+                return mapMaker.handleKey(k);
             default:
                 return MenuAction.NONE;
         }
@@ -77,6 +79,8 @@ public class MenuScreen {
             page = MenuPage.HOW_TO_PLAY;
         } else if (picked && selected == HIGH_SCORES_INDEX) {
             page = MenuPage.HIGH_SCORES;
+        } else if (a == MenuAction.OPEN_MAP_MAKER) {
+            mapMaker.open(CUSTOM_MAP_PATH);
         }
         return a;
     }
@@ -136,6 +140,9 @@ public class MenuScreen {
             case LOSE:
                 lines = resultLines(game);
                 break;
+            case MAP_MAKER:
+                lines = mapMakerLines();
+                break;
             default:
                 lines = new ArrayList<>();
                 break;
@@ -193,20 +200,41 @@ public class MenuScreen {
         return lines;
     }
 
+    private List<String> mapMakerLines() {
+        List<String> lines = new ArrayList<>();
+        lines.add("=== MAP MAKER ===   brush: " + mapMaker.getBrush());
+        lines.add("geser: w a s d / panah   pasang: spasi / Enter");
+        lines.add("ganti brush: e   simpan: f   simpan lalu main: p");
+        lines.add("keluar: ESC");
+        lines.add("brush: . # D P E B X S G L");
+        if (mapMaker.getMessage() != null) {
+            lines.add("");
+            lines.add(mapMaker.getMessage());
+        }
+        return lines;
+    }
+
     private List<String> howToPlayLines() {
         List<String> lines = new ArrayList<>();
         lines.add("=== HOW TO PLAY ===");
         lines.add("Tujuan: kalahkan semua musuh, Cerberus, dan Altair,");
         lines.add("lalu capai pintu keluar (X) sebelum waktu 300 detik habis.");
         lines.add("");
-        lines.add("Kontrol pemain 1: w a s d gerak, b pasang bomb, e ganti bomb, q ledakkan, f tendang");
-        lines.add("Kontrol pemain 2: i j k l atau panah gerak, n pasang bomb, m ganti bomb, u ledakkan, o tendang");
+        lines.add("Pemain 1: w a s d gerak, b pasang bomb, e ganti bomb,");
+        lines.add("          q ledakkan, f tendang");
+        lines.add("Pemain 2: i j k l / panah gerak, n pasang bomb,");
+        lines.add("          m ganti bomb, u ledakkan, o tendang");
         lines.add("Pause: p atau ESC");
         lines.add("");
-        lines.add("Injak switch (S) untuk membuka gate (G) dan mematikan laser (L) selama 6 detik.");
+        lines.add("Injak switch (S) untuk membuka gate (G) dan mematikan");
+        lines.add("laser (L) selama 6 detik.");
         lines.add("");
         lines.add("b: kembali");
         return lines;
+    }
+
+    public MapMaker getMapMaker() {
+        return mapMaker;
     }
 
     private void addOptions(List<String> lines, String[] options) {
