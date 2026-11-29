@@ -1,4 +1,5 @@
-// kondisi game
+package nangorblast.core;
+
 public enum GameState {
     MENU,
     PLAYING,

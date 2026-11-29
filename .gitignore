@@ -3,3 +3,11 @@ out/
 .idea/
 .vscode/
 *.iml
+# tempel baris di bawah ke .gitignore yang sudah ada, lalu hapus file ini
+bin/
+bin-stub/
+logs/
+stub/
+config/highscores.txt
+config/*.tmp
+*.class
