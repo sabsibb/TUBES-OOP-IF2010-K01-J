@@ -51,6 +51,7 @@ public class GuiRenderer implements Renderer {
         COLORS.put('P', new Color(60, 120, 220));
         COLORS.put('E', new Color(210, 60, 60));
         COLORS.put('B', new Color(120, 20, 30));
+        COLORS.put('l', new Color(200, 180, 215));
     }
 
     private final MenuScreen menuScreen;
