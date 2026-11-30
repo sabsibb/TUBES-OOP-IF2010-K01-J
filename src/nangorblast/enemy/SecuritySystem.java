@@ -2,7 +2,7 @@ package nangorblast.enemy;
 
 import java.util.ArrayList;
 import java.util.List;
-import nangorblast.core.Game;
+import nangorblast.engine.Game;
 import nangorblast.core.Position;
 import nangorblast.core.Updatable;
 import nangorblast.player.Player;
