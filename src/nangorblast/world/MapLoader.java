@@ -11,6 +11,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import nangorblast.core.Position;
+import nangorblast.enemy.GateTile;
+import nangorblast.enemy.LaserTrapTile;
+import nangorblast.enemy.SwitchTile;
 
 
 // membaca file peta menjadi GameMap
@@ -32,10 +35,10 @@ public class MapLoader {
     // loader dengan semua tile yang dipakai peta E, juga dipakai MapMaker untuk validasi
     public static MapLoader createDefault() {
         TileFactory f = new TileFactory();
-        // sementara sampai tile Farrel ada, nanti diganti SwitchTile::new, GateTile::new, LaserTrapTile::new
-        f.register('S', FloorTile::new);
-        f.register('G', FloorTile::new);
-        f.register('L', FloorTile::new);
+        // tile khusus
+        f.register('S', SwitchTile::new);
+        f.register('G', GateTile::new);
+        f.register('L', LaserTrapTile::new);
         return new MapLoader(f, new MapValidator());
     }
 
