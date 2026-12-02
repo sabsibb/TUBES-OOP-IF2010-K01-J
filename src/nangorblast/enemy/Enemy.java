@@ -1,11 +1,12 @@
 package nangorblast.enemy;
 
+import java.util.HashSet;
+import java.util.Set;
 import nangorblast.core.Entity;
 import nangorblast.core.Position;
 import nangorblast.engine.Game;
 import nangorblast.player.Player;
 import nangorblast.player.ScoreSource;
-
 
 public abstract class Enemy extends Entity {
 
@@ -14,6 +15,7 @@ public abstract class Enemy extends Entity {
     protected final ScoreSource scoreSource;
     protected double moveTimer = 0.0;
     protected final Game game;
+    private final Set<Player> touching = new HashSet<>();   
 
     protected Enemy(Position start, int health, double speed, ScoreSource scoreSource, Game game) {
         super(start);
@@ -46,6 +48,7 @@ public abstract class Enemy extends Entity {
         }
     }
 
+    /** Dipanggil sekali saat health menjadi 0. */
     protected void onDefeated() {
         game.getScore().award(scoreSource);
     }
@@ -71,12 +74,16 @@ public abstract class Enemy extends Entity {
 
     protected void checkContact() {
         for (Player p : game.getPlayers()) {
-            if (p.isAlive() && p.getPosition().equals(getPosition())) {
-                p.takeDamage(new Object());   // tanda baru tiap kontak
+            boolean overlapping = p.isAlive() && p.getPosition().equals(getPosition());
+            if (!overlapping) {
+                touching.remove(p);
+                continue;
+            }
+            if (!touching.contains(p) && p.takeDamage(new Object())) {   // tanda baru tiap kontak
+                touching.add(p);
             }
         }
     }
-
 
     protected boolean readyToMove(double dt) {
         if (speed <= 0) {
