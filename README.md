@@ -1,93 +1,80 @@
 # Nangor Blast
 
-Game Bomberman bertema kafe tersembunyi di bawah Nangor Falls, dibuat dengan Java untuk Tugas Besar IF2010 Pemrograman Berorientasi Objek 2026 (ITB) oleh kelompok K01-J.
+Game Bomberman berbasis terminal (CLI) yang ditulis dengan Java. Dibuat untuk Tugas Besar IF2010 Pemrograman Berorientasi Objek 2026, Institut Teknologi Bandung.
 
-Kami mengerjakan map tipe E, The Black Fortress. Kamu jadi Deeper: pasang bom, kalahkan 5 musuh, hadapi dua boss (Cerberus dan Altair), lalu keluar lewat pintu sebelum 300 detik habis. Game bisa dimainkan di terminal atau di jendela GUI.
+Kelompok kami mengerjakan **map tipe E: Black Fortress**. Pemain mengendalikan Deeper, memasang bomb untuk menghancurkan blok dan musuh, lalu mengalahkan dua boss berurutan (Cerberus dan Altair) sebelum menuju pintu keluar.
+
+Status saat ini: **Milestone 1** (kerangka kelas dan dokumen). Logika permainan lengkap menyusul di Milestone 2.
 
 ## Kebutuhan
 
-- JDK 17 atau lebih baru
-- `make` (opsional, ada cara tanpa make di bawah)
+- JDK xxx atau lebih baru (versi terendah yang dipakai tim, belum disepakati)
+- `make`
+- Library terminal xxx (JLine atau Lanterna, belum diputuskan), jar-nya ada di folder `lib/`
 
-Library (Lanterna dan SLF4J) sudah ada di folder `lib/`, tidak perlu download apa-apa.
+Di Windows, jalankan lewat WSL, Git Bash, atau MSYS2 karena Makefile memakai `find` dan `rm`.
 
-## Cara Menjalankan
-
-Dengan make (Linux, macOS, WSL, atau Git Bash):
+## Cara compile dan menjalankan
 
 ```
-make run        # versi terminal
-make run-gui    # versi GUI
-make clean      # hapus hasil compile dan log
+make          # compile semua kode di src/ ke folder out/
+make run      # compile lalu jalankan game
+make clean    # hapus folder out/
 ```
 
-Di Windows tanpa make, buka PowerShell di folder repo:
-
-```powershell
-mkdir bin, logs -Force
-javac -encoding UTF-8 -d bin -cp "lib/*" (Get-ChildItem src -Recurse -Filter *.java).FullName
-java "-Dorg.slf4j.simpleLogger.logFile=logs/nangor-blast.log" -cp "bin;lib/*" nangorblast.Main --gui
-```
-
-Hapus `--gui` untuk versi terminal. Kami sarankan mode GUI di Windows. Di Linux atau macOS, ganti `;` pada classpath dengan `:`.
-
-Log game ditulis ke `logs/nangor-blast.log`, bukan ke layar.
+Kelas utama: xxx (sementara `Main`). Kalau memakai package, jalankan `make run MAIN=xxx.Main`.
 
 ## Kontrol
 
-Menu: ketik angka pilihan, atau pakai `W`/`S` (atau panah) lalu Enter.
-
-| Aksi | Pemain 1 | Pemain 2 (co-op) |
+| Aksi | Pemain 1 | Pemain 2 (mode bonus) |
 |---|---|---|
-| Gerak | W A S D | I J K L atau panah |
-| Pasang bom | B | N |
-| Ganti jenis bom | E | M |
-| Meledakkan Remote Bomb | Q | U |
-| Tendang bom | F | O |
-| Pause | P atau ESC | P atau ESC |
+| Gerak atas / kiri / bawah / kanan | W A S D | I J K L |
+| Pasang bomb | B | O |
+| Pilih jenis bomb | E | U |
+| Detonasi Remote Bomb | Q | Y |
+| Tendang bomb (bonus) | F | H |
+| Pause | P | P |
 
-Mode co-op memakai satu keyboard. Menekan banyak tombol sekaligus bergantung pada keyboard dan sistem operasi.
+## Struktur folder
 
-Map Maker ada di menu utama: `W A S D` gerak, `Spasi` pasang, `E` ganti brush, `F` simpan dan lihat rute tercepat, `R` ganti rute, `P` simpan lalu main, `ESC` keluar. Peta hanya tersimpan kalau lolos validasi.
-
-## Aturan Singkat
-
-- Mulai dengan 3 nyawa (maksimal 5), 1 bom, dan jangkauan 1.
-- Hancurkan block `D` untuk peluang 30% dapat power-up: Bomb Up, Fire Up, Speed Up, Remote Detonator, atau Heart.
-- Injak Switch untuk membuka Gate dan mematikan Laser Trap selama 6 detik. Laser memberi peringatan 1 detik sebelum menyala lagi.
-- Boss hanya bisa dilukai 4 detik pertama setelah selesai menyerang.
-- Skor: 100 per musuh biasa, 250 per boss, ditambah bonus 100 per nyawa sisa dan 10 per detik sisa.
-
-## Pembagian Tugas
-
-| Anggota | Peran | Mengerjakan |
-|---|---|---|
-| Sabrina | A, Engine | Game, GameLoop, input terminal dan GUI, KeyMap, Command, logging, Makefile, README |
-| Kei | B, World | GameMap, Tile, MapLoader, MapValidator, MenuScreen, Map Maker, renderer terminal dan GUI |
-| Jevon | C, Player dan Bomb | Player, Bomb, Explosion, PowerUp, Score, boss Cerberus |
-| Farrel | D, Enemy dan Boss | Enemy, Boss, Altair, Switch, Gate, Laser Trap |
-
-## Fitur dan Status
-
-| Fitur | Status |
+| Folder / file | Isi |
 |---|---|
-| F00 Inisialisasi, validasi map, restart | Selesai |
-| F01 Player | Selesai |
-| F02 Bomb | Selesai |
-| F03 Explosion | Selesai |
-| F04 Block | Selesai |
-| F05 Enemy dan Boss | Selesai |
-| F06 Power-Up | Selesai |
-| F07 Map dan mekanisme Black Fortress | Selesai |
-| F08 Score | Selesai |
-| F09 Game flow (menu, pause, game over) | Selesai |
-| B01 GUI (Swing) | Selesai |
-| B02 Bomb Kick | Selesai |
-| B03 Map Maker | Selesai |
-| B04 Local Co-op | Selesai |
-| B05 Design Pattern (Command, Factory, Strategy, State, Template Method) | Selesai |
-| BXX Analisis rute tercepat di Map Maker | Selesai |
+| `src/` | Kode Java |
+| `config/` | File peta (peta E) dan konfigurasi lain yang dimuat program |
+| `doc/` | Dokumen PDF: pembagian tugas dan class diagram |
+| `lib/` | Library pihak ketiga (jar) |
+| `Makefile` | Aturan compile, run, dan clean |
 
-Reinforced Block, Water, Lava, dan Ice Tile tidak kami buat karena hanya dipakai di map lain (F07.1.6).
+## Pembagian tugas
 
-BXX: setelah peta disimpan, Map Maker menghitung rute tercepat ke pintu keluar dan ke boss dengan algoritma Dijkstra yang memperhitungkan Gate dan Laser Trap. Algoritma yang sama dipakai untuk memastikan peta bisa diselesaikan.
+| Anggota | Peran | Tanggung jawab |
+|---|---|---|
+| Sabrina | A, Engine | Game, GameState, GameLoop, InputHandler, KeyMap, Command, GameTimer, Updatable, Resettable, logging, Makefile, README |
+| Kei | B, World | GameMap, Tile, Block, MapLoader, MapValidator, InvalidMapException, MenuScreen, Renderer |
+| Jevon | C, Player dan Bomb | Player, Bomb dan turunannya, Explosion, PowerUp, PowerUpSpawner, Score, boss Cerberus |
+| Farrel | D, Enemy dan Boss | Enemy, PatrolEnemy, ChaseEnemy, Boss, Altair, tile khusus (Switch, Gate, Laser Trap) |
+
+`Position`, `Direction`, dan `Entity` dibuat bersama dan di-commit oleh Sabrina.
+
+## Daftar fitur dan status
+
+Status: Belum, Kerangka (kelas sudah ada, logika belum), Sebagian, Selesai.
+
+| Fitur | Penanggung jawab | Status |
+|---|---|---|
+| F00 Inisialisasi, validasi map, restart | A, B | Belum |
+| F01 Player | C | Belum |
+| F02 Bomb | C | Belum |
+| F03 Explosion | C | Belum |
+| F04 Block | B | Belum |
+| F05 Enemy dan Boss | D (Cerberus: C) | Belum |
+| F06 Power-Up | C | Belum |
+| F07 Map dan mekanisme Black Fortress | B, D | Belum |
+| F08 Score | C | Belum |
+| F09 Game flow (menu, state, game over, pause) | A, B | Belum |
+| B01 GUI | A, B | Belum |
+| B02 Bomb Kick | C | Belum |
+| B03 Map Maker | B | Belum |
+| B04 Local Multiplayer | C, A | Belum |
+| B05 Design Pattern | Semua | Belum |
+| BXX Kreativitas (high score) | A | Belum |
