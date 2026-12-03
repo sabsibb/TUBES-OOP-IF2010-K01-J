@@ -53,10 +53,10 @@ public class MapMaker {
         if (readInto(path)) {
             message = "Opened " + path;
         } else if (readInto(TEMPLATE_PATH)) {
-            message = "A fresh branch, copied from The Black Fortress.";
+            message = "New map based on the Black Fortress.";
         } else {
             fillEmpty();
-            message = "An empty branch, ready for decorating.";
+            message = "New empty map.";
         }
     }
 
@@ -84,7 +84,7 @@ public class MapMaker {
         } else if (key == KeyMap.ESC) {
             return MenuAction.CLOSE_MAP_MAKER;
         } else {
-            message = "That key does nothing in the new branch.";
+            message = "That key does nothing in the map maker.";
         }
         return MenuAction.NONE;
     }
@@ -155,7 +155,7 @@ public class MapMaker {
             map = loader.parse(lines);
         } catch (InvalidMapException e) {
             clearRoutes();
-            message = "Health inspection failed: " + e.getMessage();
+            message = "Map rejected: " + e.getMessage();
             return false;
         }
         try {

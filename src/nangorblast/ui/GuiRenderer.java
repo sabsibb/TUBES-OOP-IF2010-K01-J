@@ -1,31 +1,27 @@
 package nangorblast.ui;
 
-import java.awt.AlphaComposite;
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RadialGradientPaint;
+import java.awt.GraphicsDevice;
+import java.awt.GraphicsEnvironment;
+import java.awt.GradientPaint;
+import java.awt.LinearGradientPaint;
 import java.awt.RenderingHints;
-import java.awt.geom.AffineTransform;
-import java.awt.image.BufferedImage;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.WindowConstants;
 
 import nangorblast.core.GameState;
@@ -42,167 +38,64 @@ import nangorblast.world.Block;
 import nangorblast.world.GameMap;
 import nangorblast.world.Tile;
 
-// tampilan GUI (bonus B01) pakai Swing: pixel art kafe gua The Black Fortress di bawah Nangor Falls
-// data game disalin dulu di thread game-loop, Swing cuma menggambar salinannya
+// tampilan GUI (bonus B01) pakai Swing
+// semua gambar diambil dari folder assets melalui kelas Sprites, teks memakai font Press Start 2P melalui kelas GameFont
+// semua digambar di kanvas logis 1280x720 lalu diskalakan ke layar dengan nearest neighbor
+// thread game-loop hanya menyalin data ke Snapshot, menggambar dilakukan di thread Swing
 public class GuiRenderer implements Renderer {
-    private static final int CELL = 48;
-    private static final int PIXEL = CELL / 16;
+    private static final int W = 1280;
+    private static final int H = 720;
+    // tile asli 16 px diperbesar 4 kali
+    private static final int CELL = 64;
+    private static final int BAR_H = 64;
     private static final int MAP_W = GameMap.COLS * CELL;
     private static final int MAP_H = GameMap.ROWS * CELL;
-    private static final int BAR_H = 120;
-    private static final int WIN_H = MAP_H + BAR_H;
-    private static final int TOTAL_SECONDS = 300;
+    private static final int MAP_X = (W - MAP_W) / 2;
+    private static final int MAP_Y = BAR_H + 8;
 
-    private static final Color INK = new Color(8, 8, 16);
-    private static final Color GOLD = new Color(240, 196, 92);
-    private static final Color BRONZE = new Color(138, 102, 52);
-    private static final Color CREAM = new Color(250, 238, 205);
-    private static final Color EMBER = new Color(255, 138, 48);
-    private static final Color ANOMALY = new Color(170, 92, 255);
-    private static final Color NEON = new Color(255, 80, 160);
-    private static final Color CYAN = new Color(80, 240, 225);
-    private static final Color CRIMSON = new Color(200, 46, 60);
-    private static final Color TEXT = new Color(222, 218, 232);
-    private static final Color MUTED = new Color(140, 136, 160);
-    private static final Color PANEL = new Color(14, 12, 24, 228);
+    // satu pixel latar menu (320x180) = 4 pixel layar
+    private static final int SCENE = 4;
 
-    private static final Font TEXT_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 15);
-    private static final Font OPTION_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 16);
-    private static final Font FLAVOR_FONT = new Font(Font.SERIF, Font.ITALIC, 16);
-    private static final Font SMALL_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
+    // palet diambil dari warna sprite supaya teks dan panel serasi
+    private static final Color OUTLINE = new Color(26, 10, 22);
+    private static final Color INK = new Color(34, 27, 37);
+    private static final Color PLUM = new Color(78, 26, 73);
+    private static final Color STONE_DARK = new Color(83, 59, 65);
+    private static final Color CREAM = new Color(229, 239, 239);
+    private static final Color MUTED = new Color(180, 157, 126);
+    private static final Color GOLD = new Color(225, 168, 69);
+    private static final Color RED = new Color(195, 60, 64);
+
     private static final Pattern OPTION = Pattern.compile("^(> |  )(\\d+)\\. (.*)$");
 
-    // kalimat kecil di bawah judul tiap pilihan menu utama
-    private static final String[] MAIN_FLAVOR = {
-        "Walk in. Wreck the rating.",
-        "Bring a friend. Double the reviews.",
-        "Open a branch of your own.",
-        "Visit the branch you built.",
-        "Read the house rules first.",
-        "Leave quietly... for now.",
-    };
-
-    // sprite 16x16; tiap huruf satu warna, titik berarti transparan
-    // Deeper: topi, jaket, dan ponsel untuk menulis review
-    private static final String[] DEEPER = {
-        "................",
-        ".....nnnnnn.....",
-        "....nnnnnnnn....",
-        "....nnnnnnnnnnn.",
-        "....hssssssh....",
-        "....sskssks.....",
-        "....ssssssss....",
-        ".....sskkss.....",
-        "....vvvvvvvv....",
-        "...vvvwwvvvvv.ff",
-        "...svvwwvvvvssfF",
-        "....vvvvvvvv..ff",
-        ".....bbbbbb.....",
-        ".....bb..bb.....",
-        "....kkk..kkk....",
-        "................",
-    };
-    // anomali
-    private static final String[] WAITER = {
-        "................",
-        "......pppp......",
-        "....pPPPPPPp....",
-        "...pPPPPPPPPp...",
-        "...pPggPPggPp...",
-        "...pPggPPggPp.ww",
-        "...pPPPPPPPPp.ww",
-        "...pPPPkkPPPpyyy",
-        "...pPPrRRrPPpP..",
-        "...pPwwwwwwPp...",
-        "...pPwwwwwwPp...",
-        "...pPwwwwwwPp...",
-        "...pPwwwwwwPp...",
-        "...pPpPPpPPpp...",
-        "...p.p.pp.p.p...",
-        "................",
-    };
-    // Cerberus
-    private static final String[] BOUNCER = {
-        "................",
-        "....dddddddd....",
-        "...dDDDDDDDDd...",
-        "...dDDDDDDDDd...",
-        "...dkkkkkkkkd...",
-        "...dkwkkkwkkd.r.",
-        "...dDDDDDDDDdr..",
-        "....dDDkkDDd....",
-        ".dddddddddddddd.",
-        "dDDDDDDyyDDDDDDd",
-        "dDDDDDDyyDDDDDDd",
-        "dDDdDDDDDDDDdDDd",
-        "dDDdDDDDDDDDdDDd",
-        "dd.dDDDDDDDDd.dd",
-        "...dDDd..dDDd...",
-        "...ddd....ddd...",
-    };
-    // Altair
-    private static final String[] OWNER = {
-        ".....kkkkkk.....",
-        ".....kkkkkk.....",
-        ".....rrrrrr.....",
-        "...kkkkkkkkkk...",
-        "...qQQQQQQQQq...",
-        "...qQccQQyyQq...",
-        "...qQccQQyyQq...",
-        "...qQQwwwwQQq...",
-        ".qqqqqqqqqqqqqq.",
-        "qQQQQQQccQQQQQQq",
-        "qQQQQQQccQQQQQQq",
-        "qQQqQQQQQQQQqQQq",
-        "qQQqQQQQQQQQqQQq",
-        "qq.qQQQQQQQQq.qq",
-        "...qQQq..qQQq...",
-        "...qqq....qqq...",
-    };
-    private static final Map<Character, Color> SPRITE_COLORS = new HashMap<>();
-
-    static {
-        SPRITE_COLORS.put('k', INK);
-        SPRITE_COLORS.put('n', new Color(230, 70, 110));
-        SPRITE_COLORS.put('h', new Color(92, 56, 40));
-        SPRITE_COLORS.put('s', new Color(238, 196, 160));
-        SPRITE_COLORS.put('v', new Color(40, 150, 140));
-        SPRITE_COLORS.put('b', new Color(50, 52, 80));
-        SPRITE_COLORS.put('f', new Color(30, 30, 44));
-        SPRITE_COLORS.put('F', new Color(120, 250, 240));
-        SPRITE_COLORS.put('p', new Color(60, 28, 96));
-        SPRITE_COLORS.put('P', new Color(128, 70, 196));
-        SPRITE_COLORS.put('g', new Color(150, 255, 170));
-        SPRITE_COLORS.put('w', new Color(248, 244, 236));
-        SPRITE_COLORS.put('y', new Color(244, 190, 70));
-        SPRITE_COLORS.put('r', new Color(220, 40, 60));
-        SPRITE_COLORS.put('R', new Color(255, 110, 120));
-        SPRITE_COLORS.put('d', new Color(26, 12, 22));
-        SPRITE_COLORS.put('D', new Color(88, 30, 52));
-        SPRITE_COLORS.put('q', new Color(14, 18, 52));
-        SPRITE_COLORS.put('Q', new Color(44, 66, 150));
-        SPRITE_COLORS.put('c', new Color(120, 230, 255));
-    }
-
     private final MenuScreen menuScreen;
-    private final JFrame frame;
-    private final Canvas canvas;
-    private volatile Snapshot snapshot = new Snapshot(GameState.MENU, null, null, List.of(), 0, List.of(), null, 0, -1, '.', null);
+    private final Sprites sprites = new Sprites();
+    private final Canvas canvas = new Canvas();
+    // menggambar ulang sekitar 60 kali per detik supaya gerakan mulus dan animasi tetap jalan walau game diam
+    private final Timer animation = new Timer(16, e -> canvas.repaint());
+    private JFrame frame;
+    private volatile Snapshot snapshot =
+            new Snapshot(GameState.MENU, null, List.of(), null, List.of(), 0, List.of(), null, 0, -1, '.', null);
 
-    public GuiRenderer(MenuScreen menu) {
-        this.menuScreen = menu;
-        this.canvas = new Canvas();
-        this.frame = new JFrame("Nangor Blast");
-        // komponen Swing harus dibuat di thread Swing
+    public GuiRenderer(MenuScreen menuScreen) {
+        this.menuScreen = menuScreen;
         runOnSwing(() -> {
-            canvas.setPreferredSize(new Dimension(MAP_W, WIN_H));
-            canvas.setFocusable(true);
+            frame = new JFrame("Nangor Blast");
             frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+            frame.setUndecorated(true);
+            canvas.setPreferredSize(new Dimension(W, H));
+            canvas.setFocusable(true);
             frame.add(canvas);
-            frame.pack();
-            frame.setResizable(false);
-            frame.setLocationRelativeTo(null);
-            frame.setVisible(true);
+            GraphicsDevice screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
+            if (screen.isFullScreenSupported()) {
+                screen.setFullScreenWindow(frame);
+            } else {
+                frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
+                frame.pack();
+                frame.setVisible(true);
+            }
+            canvas.requestFocusInWindow();
+            animation.start();
         });
     }
 
@@ -214,8 +107,28 @@ public class GuiRenderer implements Renderer {
         Position cursor = null;
         char brush = '.';
         String makerMessage = null;
+        List<PlayerInfo> players = new ArrayList<>();
+        BossInfo boss = null;
+        int enemiesLeft = 0;
+        int score = -1;
+        List<Actor> actors = new ArrayList<>();
         if (s == GameState.PLAYING || s == GameState.PAUSED || s == GameState.WIN || s == GameState.LOSE) {
             cells = copyMap(game);
+            actors = actors(game);
+            for (Player p : game.getPlayers()) {
+                players.add(new PlayerInfo(p.getIndex() + 1, p.getLives(), p.getSelectedBombType().name(),
+                        p.getActiveBombs(), p.getBombCapacity(), p.getBlastRange(), p.isAlive()));
+            }
+            EnemyManager enemies = game.getEnemyManager();
+            if (enemies != null) {
+                enemiesLeft = enemies.getEnemies().size();
+                Boss b = enemies.getCurrentBoss();
+                if (b != null) {
+                    boss = new BossInfo(b instanceof Altair, b.getHealth(), b.getMaxHealth(),
+                            b.getCurrentPhase(), b.isVulnerable());
+                }
+            }
+            score = game.getScore().getValue();
         } else if (s == GameState.MAP_MAKER) {
             MapMaker maker = menuScreen.getMapMaker();
             cells = maker.getCells();
@@ -223,28 +136,7 @@ public class GuiRenderer implements Renderer {
             brush = maker.getBrush();
             makerMessage = maker.getMessage();
         }
-        List<PlayerInfo> players = new ArrayList<>();
-        BossInfo boss = null;
-        int enemiesLeft = 0;
-        int score = -1;
-        if (cells != null && s != GameState.MAP_MAKER) {
-            for (Player p : game.getPlayers()) {
-                players.add(new PlayerInfo(p.getIndex() + 1, p.getLives(), p.getSelectedBombType().name(),
-                        p.getActiveBombs(), p.getBombCapacity(), p.getBlastRange(), p.hasRemoteDetonator(),
-                        p.isAlive(), p.isWaitingRespawn()));
-            }
-            EnemyManager enemies = game.getEnemyManager();
-            if (enemies != null) {
-                enemiesLeft = enemies.getEnemies().size();
-                Boss b = enemies.getCurrentBoss();
-                if (b != null) {
-                    boss = new BossInfo(b.getClass().getSimpleName(), b.getHealth(), b.getMaxHealth(),
-                            b.getCurrentPhase(), b.isVulnerable());
-                }
-            }
-            score = game.getScore().getValue();
-        }
-        snapshot = new Snapshot(s, cells, cursor, List.copyOf(menuScreen.getLines(game)),
+        snapshot = new Snapshot(s, cells, List.copyOf(actors), cursor, List.copyOf(menuScreen.getLines(game)),
                 game.getTimer().getRemainingSeconds(), List.copyOf(players), boss, enemiesLeft, score,
                 brush, makerMessage);
         SwingUtilities.invokeLater(canvas::repaint);
@@ -252,10 +144,17 @@ public class GuiRenderer implements Renderer {
 
     @Override
     public void close() {
-        SwingUtilities.invokeLater(frame::dispose);
+        SwingUtilities.invokeLater(() -> {
+            animation.stop();
+            GraphicsDevice screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
+            if (screen.getFullScreenWindow() == frame) {
+                screen.setFullScreenWindow(null);
+            }
+            frame.dispose();
+        });
     }
 
-    // komponen yang menerima tombol, dipakai GuiInputHandler milik Sab
+    // komponen yang menerima tombol, dipakai GuiInputHandler 
     public Component getComponent() {
         return canvas;
     }
@@ -273,8 +172,42 @@ public class GuiRenderer implements Renderer {
         return cells;
     }
 
-    // simbol benda yang menimpa peta; yang ditambah belakangan menang,
-    // jadi peringatan dan serangan ditaruh paling akhir supaya tidak tertimpa pemain
+    // benda yang bisa bergerak (pemain, iblis, boss, bom yang bisa ditendang) tidak ditaruh di grid
+    // tapi dikirim sebagai daftar Actor supaya GUI bisa menggesernya mulus dari kotak ke kotak
+    // id diambil dari identitas objek, jadi GUI tahu objek mana yang berpindah
+    private List<Actor> actors(Game game) {
+        List<Actor> list = new ArrayList<>();
+        for (Bomb b : game.getBombSystem().getBombs()) {
+            if (b.isActive()) {
+                list.add(actor(b, b.symbol(), b.getPosition()));
+            }
+        }
+        EnemyManager enemies = game.getEnemyManager();
+        if (enemies != null) {
+            for (Enemy e : enemies.getEnemies()) {
+                list.add(actor(e, 'E', e.getPosition()));
+            }
+            Boss boss = enemies.getCurrentBoss();
+            if (boss != null) {
+                // 'A' khusus GUI supaya Altair digambar beda dari Cerberus
+                list.add(actor(boss, boss instanceof Altair ? 'A' : 'B', boss.getPosition()));
+            }
+        }
+        for (Player p : game.getPlayers()) {
+            if (p.isAlive() && !p.isWaitingRespawn()) {
+                // '2' khusus GUI untuk pemain kedua
+                list.add(actor(p, p.getIndex() == 0 ? 'P' : '2', p.getPosition()));
+            }
+        }
+        return list;
+    }
+
+    private Actor actor(Object o, char kind, Position p) {
+        return new Actor(System.identityHashCode(o), kind, p.row() - 1, p.col() - 1);
+    }
+
+    // simbol benda diam yang menimpa peta; yang ditambah belakangan menang
+    // jadi peringatan dan serangan ditaruh paling akhir
     private Map<Position, Character> overlay(Game game) {
         Map<Position, Character> over = new HashMap<>();
         for (PowerUp u : game.getPowerUpSpawner().getPowerUps()) {
@@ -282,28 +215,7 @@ public class GuiRenderer implements Renderer {
                 over.put(u.getPosition(), u.symbol());
             }
         }
-        for (Bomb b : game.getBombSystem().getBombs()) {
-            if (b.isActive()) {
-                over.put(b.getPosition(), b.symbol());
-            }
-        }
         EnemyManager enemies = game.getEnemyManager();
-        if (enemies != null) {
-            for (Enemy e : enemies.getEnemies()) {
-                over.put(e.getPosition(), 'E');
-            }
-            Boss boss = enemies.getCurrentBoss();
-            if (boss != null) {
-                // 'A' khusus GUI supaya Altair digambar beda dari Cerberus
-                over.put(boss.getPosition(), boss instanceof Altair ? 'A' : 'B');
-            }
-        }
-        for (Player p : game.getPlayers()) {
-            if (p.isAlive() && !p.isWaitingRespawn()) {
-                // '2' khusus GUI untuk pemain kedua
-                over.put(p.getPosition(), p.getIndex() == 0 ? 'P' : '2');
-            }
-        }
         for (Position p : game.getBombSystem().getExplosionTiles()) {
             over.put(p, '*');
         }
@@ -342,998 +254,631 @@ public class GuiRenderer implements Renderer {
     }
 
     // salinan data yang aman dibaca thread Swing; score -1 berarti bukan layar permainan
-    private record Snapshot(GameState state, char[][] cells, Position cursor, List<String> lines,
-                            int timeLeft, List<PlayerInfo> players, BossInfo boss, int enemiesLeft,
-                            int score, char brush, String makerMessage) {
+    private record Snapshot(GameState state, char[][] cells, List<Actor> actors, Position cursor, List<String> lines, int timeLeft, List<PlayerInfo> players, BossInfo boss, int enemiesLeft, int score, char brush, String makerMessage) {
     }
 
-    private record PlayerInfo(int number, int lives, String bomb, int activeBombs, int capacity,
-                              int range, boolean remote, boolean alive, boolean respawning) {
+    private record PlayerInfo(int number, int lives, String bomb, int activeBombs, int capacity, int range, boolean alive) {
     }
 
-    private record BossInfo(String name, int health, int maxHealth, int phase, boolean vulnerable) {
+    private record BossInfo(boolean altair, int health, int maxHealth, int phase, boolean vulnerable) {
+    }
+
+    // benda bergerak; row/col mulai dari 0
+    private record Actor(int id, char kind, int row, int col) {
+    }
+
+    // gerakan satu actor dari posisi lama ke posisi baru, dihitung di thread Swing
+    private static final class Motion {
+        private double fromRow;
+        private double fromCol;
+        private double toRow;
+        private double toCol;
+        private long start;
+        private long duration = 1;
+        private long lastMove;
+        private boolean facingLeft;
+
+        Motion(Actor a, long now) {
+            fromRow = toRow = a.row();
+            fromCol = toCol = a.col();
+            start = now;
+            lastMove = now;
+        }
+
+        private double progress(long now) {
+            return Math.min(1.0, (now - start) / (double) duration);
+        }
+
+        double row(long now) {
+            return fromRow + (toRow - fromRow) * progress(now);
+        }
+
+        double col(long now) {
+            return fromCol + (toCol - fromCol) * progress(now);
+        }
+
+        boolean moving(long now) {
+            return progress(now) < 1.0;
+        }
+
+        // posisi baru masuk: mulai geser dari posisi sekarang; lompatan jauh (respawn) langsung dipindah
+        void update(Actor a, long now) {
+            if (a.row() == toRow && a.col() == toCol) {
+                return;
+            }
+            double r = row(now);
+            double c = col(now);
+            if (Math.abs(a.row() - r) + Math.abs(a.col() - c) > 1.6) {
+                fromRow = a.row();
+                fromCol = a.col();
+                duration = 1;
+            } else {
+                fromRow = r;
+                fromCol = c;
+                // lama geser mengikuti jeda antar langkah, sehingga power-up speed ikut terasa lebih cepat
+                duration = Math.max(90, Math.min(300, now - lastMove));
+            }
+            if (a.col() != c) {
+                facingLeft = a.col() < c;
+            }
+            toRow = a.row();
+            toCol = a.col();
+            start = now;
+            lastMove = now;
+        }
     }
 
     // panel tempat menggambar, berjalan di thread Swing
     private final class Canvas extends JPanel {
         private static final long serialVersionUID = 1L;
-
-        // pemandangan menu digambar sekali saja, lalu dipakai ulang
-        private transient BufferedImage scene;
+        private final transient Map<Integer, Motion> motions = new HashMap<>();
 
         @Override
         protected void paintComponent(Graphics g) {
             super.paintComponent(g);
-            Graphics2D g2 = (Graphics2D) g;
-            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g2.setColor(INK);
+            Graphics2D g2 = (Graphics2D) g.create();
+            // nearest neighbor supaya pixel art tetap tajam waktu diperbesar
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_SPEED);
+            g2.setColor(Color.BLACK);
             g2.fillRect(0, 0, getWidth(), getHeight());
+            double scale = Math.min(getWidth() / (double) W, getHeight() / (double) H);
+            g2.translate((getWidth() - W * scale) / 2, (getHeight() - H * scale) / 2);
+            g2.scale(scale, scale);
+            g2.clip(new java.awt.Rectangle(0, 0, W, H));
 
             Snapshot snap = snapshot;
+            updateMotions(snap.actors());
             switch (snap.state()) {
                 case MENU -> drawMenu(g2, snap.lines());
-                case PLAYING -> {
-                    drawWorld(g2, snap.cells(), 120);
-                    drawHud(g2, snap);
-                    drawBottomBar(g2, snap);
+                case PLAYING -> drawGame(g2, snap);
+                case PAUSED, WIN, LOSE -> {
+                    drawGame(g2, snap);
+                    shade(g2, 160);
+                    drawDialog(g2, snap.lines(), snap.state());
                 }
-                case PAUSED -> {
-                    drawWorld(g2, snap.cells(), 120);
-                    drawHud(g2, snap);
-                    drawBottomBar(g2, snap);
-                    veil(g2, new Color(4, 4, 12, 170));
-                    drawPanel(g2, snap.lines(), 146, 120, MAP_W - 292, GOLD, "...your coffee is getting cold.");
+                case MAP_MAKER -> drawMaker(g2, snap);
+                default -> { }
+            }
+            g2.dispose();
+        }
+
+        private void shade(Graphics2D g2, int alpha) {
+            g2.setColor(new Color(14, 8, 14, alpha));
+            g2.fillRect(0, 0, W, H);
+        }
+
+        // teks pakai font Press Start 2P (GameFont), selalu huruf besar dengan garis tepi gelap
+        private void text(Graphics2D g2, String s, int x, int y, int scale, Color c) {
+            GameFont.draw(g2, s, x, y, scale, c, OUTLINE);
+        }
+
+        private void centered(Graphics2D g2, String s, int cx, int y, int scale, Color c) {
+            GameFont.drawCentered(g2, s, cx, y, scale, c, OUTLINE);
+        }
+
+        private double seconds() {
+            return System.currentTimeMillis() / 1000.0;
+        }
+
+        // menu: Benteng Hitam di bawah bulan darah
+
+        private void drawMenu(Graphics2D g2, List<String> lines) {
+            scene(g2);
+            boolean main = !lines.isEmpty() && lines.get(0).contains("NANGOR BLAST");
+            if (!main) {
+                // halaman How to Play: adegan digelapkan supaya teks terbaca
+                shade(g2, 185);
+                drawPage(g2, lines);
+                return;
+            }
+            // bayangan di belakang judul dan pilihan: sama pekatnya dengan versi awal di kiri,
+            // tapi memudarnya lebih lambat supaya ujung kanannya sedikit lebih tebal
+            g2.setPaint(new LinearGradientPaint(0, 0, 700, 0, new float[] {0f, 0.6f, 1f},
+                new Color[] {new Color(14, 8, 14, 235), new Color(14, 8, 14, 165), new Color(14, 8, 14, 0)}));
+            g2.fillRect(0, 0, 700, H);
+
+            text(g2, "NANGOR", 72, 70, 10, CREAM);
+            text(g2, "BLAST", 72, 160, 10, RED);
+            int y = 300;
+            for (int i = 1; i < lines.size(); i++) {
+                String line = lines.get(i);
+                Matcher m = OPTION.matcher(line);
+                if (m.matches()) {
+                    option(g2, m.group(3), m.group(1).startsWith(">"), 64, y, 470);
+                    y += 50;
+                } else if (line.startsWith("!") || line.startsWith("The custom map")) {
+                    text(g2, line.replaceFirst("^! ", ""), 80, y + 4, 2, RED);
+                    y += 30;
                 }
-                case WIN, LOSE -> {
-                    drawWorld(g2, snap.cells(), 120);
-                    drawHud(g2, snap);
-                    drawBottomBar(g2, snap);
-                    drawResult(g2, snap.state() == GameState.WIN, snap.lines());
+            }
+        }
+
+        // urutan lapisan: langit+benteng, naga, lava, tebing depan, sedikit bara api
+        private void scene(Graphics2D g2) {
+            double t = seconds();
+            sprites.draw(g2, sprites.get("scenes/menu_bg"), 0, 0, W, H);
+            // naga iblis bertengger di menara tengah, sayapnya bergerak pelan
+            sprites.draw(g2, sprites.anim("scenes/dragon_f", 6, 5), 189 * SCENE, (10 + Math.sin(t * 1.5) * 1.5) * SCENE, SCENE);
+            // sungai lava, tiap kotak beda fase supaya tidak serempak
+            for (int i = 0; i < 17; i++) {
+                sprites.draw(g2, sprites.anim("scenes/lava_f", 3, 3, i), i * 20 * SCENE, 160 * SCENE, SCENE);
+            }
+            sprites.draw(g2, sprites.get("scenes/menu_fg"), 0, 0, W, H);
+            embers(g2, t);
+        }
+
+        // bara api naik dari lava; posisinya dihitung dari waktu jadi tidak perlu menyimpan partikel
+        private void embers(Graphics2D g2, double t) {
+            for (int i = 0; i < 8; i++) {
+                double speed = 0.08 + (i * 37 % 10) / 100.0;
+                double life = (t * speed + i * 0.137) % 1.0;
+                double x = 160 + (i * 97 % 160) + Math.sin(t + i) * 4;
+                double y = 166 - life * 120;
+                g2.setColor(life < 0.6 ? GOLD : RED);
+                g2.fillRect((int) (x * SCENE), (int) (y * SCENE), SCENE, SCENE);
+            }
+        }
+
+        // pilihan menu: yang terpilih diberi bilah gelap dengan tanda merah dan teks emas
+        private void option(Graphics2D g2, String label, boolean selected, int x, int y, int w) {
+            // yang terpilih diberi bilah ungu dengan tanda merah dan teks emas
+            if (selected) {
+                g2.setColor(new Color(78, 26, 73, 210));
+                g2.fillRect(x, y - 10, w, 42);
+                g2.setColor(RED);
+                g2.fillRect(x, y - 10, 6, 42);
+                text(g2, ">", x + 18, y, 3, GOLD);
+            }
+            text(g2, label, x + 44, y, 3, selected ? GOLD : CREAM);
+        }
+
+        // halaman teks (cara bermain): judul besar lalu baris-baris kecil
+        // halaman How to Play: teks di panel kiri, daftar gambar benda penting di panel kanan
+        private void drawPage(Graphics2D g2, List<String> lines) {
+            panel(g2, 40, 40, 756, 640);
+            panel(g2, 816, 40, 424, 640);
+            int y = 72;
+            for (String line : lines) {
+                if (line.startsWith("===")) {
+                    text(g2, line.replace("=", "").trim(), 80, y, 5, GOLD);
+                    y += 64;
+                } else if (line.isBlank()) {
+                    y += 12;
+                } else {
+                    boolean error = line.startsWith("!");
+                    boolean back = line.startsWith("b:");
+                    text(g2, line.replaceFirst("^! ", ""), 80, back ? 640 : y, 2, error ? RED : (back ? MUTED : CREAM));
+                    if (!back) {
+                        y += 30;
+                    }
                 }
-                case MAP_MAKER -> {
-                    drawWorld(g2, snap.cells(), 35);
-                    drawCursor(g2, snap.cursor());
-                    drawMakerBar(g2, snap);
+            }
+            text(g2, "LEGEND", 848, 72, 4, GOLD);
+            String[][] legend = {
+                {"player/wizard_idle_anim_f0", "PLAYER 1"}, {"player/knight_idle_anim_f0", "PLAYER 2"},
+                {"enemy/chort_idle_anim_f0", "DEMON"}, {"enemy/cerberus_idle_anim_f0", "CERBERUS"},
+                {"enemy/altair_idle_anim_f0", "ALTAIR"}, {"tiles/crate", "CRATE"},
+                {"tiles/switch_off", "SWITCH"}, {"tiles/gate_closed", "GATE"},
+                {"tiles/laser_on", "LASER"}, {"tiles/exit", "EXIT"},
+                {"item/powerup_bomb", "+1 BOMB"}, {"item/powerup_fire", "+1 FIRE"},
+                {"item/powerup_speed", "SPEED"}, {"item/powerup_remote", "REMOTE"},
+                {"ui/heart_full", "+1 LIFE"},
+            };
+            for (int i = 0; i < legend.length; i++) {
+                int col = i / 8;
+                int row = i % 8;
+                int lx = 848 + col * 196;
+                int ly = 136 + row * 66;
+                g2.setColor(new Color(34, 27, 37));
+                g2.fillRect(lx, ly, 48, 48);
+                sprites.drawStanding(g2, sprites.get(legend[i][0]), lx, ly, 48, legend[i][0].contains("demon") || legend[i][0].contains("altair") ? 1 : 0.85);
+                text(g2, legend[i][1], lx + 58, ly + 16, 2, CREAM);
+            }
+        }
+
+        // panel gelap dengan bingkai ungu tipis, dipakai halaman How to Play dan dialog
+        private void panel(Graphics2D g2, int x, int y, int w, int h) {
+            g2.setColor(new Color(14, 8, 14, 215));
+            g2.fillRect(x, y, w, h);
+            g2.setColor(PLUM);
+            g2.drawRect(x, y, w - 1, h - 1);
+            g2.drawRect(x + 3, y + 3, w - 7, h - 7);
+            g2.setColor(RED);
+            for (int[] c : new int[][] {{x, y}, {x + w - 8, y}, {x, y + h - 8}, {x + w - 8, y + h - 8}}) {
+                g2.fillRect(c[0], c[1], 8, 8);
+            }
+        }
+
+        // layar permainan: ruang bawah benteng
+
+        private void drawGame(Graphics2D g2, Snapshot snap) {
+            arena(g2);
+            board(g2, snap.cells(), snap.actors());
+            bar(g2);
+
+            List<PlayerInfo> players = snap.players();
+            if (!players.isEmpty()) {
+                playerStatus(g2, players.get(0), 16);
+            }
+            // skor dengan ikon koin
+            String score = String.valueOf(Math.max(0, snap.score()));
+            int sw = GameFont.width(g2, score, 2);
+            sprites.draw(g2, sprites.get("ui/score_gold"), 534 - sw - 44, 16, 4);
+            text(g2, score, 534 - sw, 24, 2, GOLD);
+            // waktu
+            int t = Math.max(0, snap.timeLeft());
+            String time = String.format("%d:%02d", t / 60, t % 60);
+            centered(g2, time, W / 2, 14, 5, t <= 30 ? RED : CREAM);
+            // boss dan iblis tersisa
+            bossStatus(g2, snap.boss(), 740);
+            sprites.draw(g2, sprites.anim("enemy/chort_idle_anim_f", 4, 6), 892, 8, 32, 46);
+            text(g2, "x" + snap.enemiesLeft(), 928, 24, 2, CREAM);
+            if (players.size() > 1) {
+                playerStatus(g2, players.get(1), W - 262);
+            }
+        }
+
+        // di luar papan
+        private void arena(Graphics2D g2) {
+            g2.setColor(OUTLINE);
+            g2.fillRect(0, 0, W, H);
+        }
+
+        private void bar(Graphics2D g2) {
+            g2.setColor(INK);
+            g2.fillRect(0, 0, W, BAR_H);
+            g2.setColor(OUTLINE);
+            g2.fillRect(0, BAR_H - 4, W, 4);
+            g2.setColor(PLUM);
+            g2.fillRect(0, BAR_H - 6, W, 2);
+        }
+
+        // status pemain: sosok, hati dan nyawa, bom terpilih dengan bom aktif/kapasitas, api dengan range
+        private void playerStatus(Graphics2D g2, PlayerInfo p, int x) {
+            String who = p.number() == 1 ? "player/wizard_idle_anim_f" : "player/knight_idle_anim_f";
+            sprites.draw(g2, sprites.anim(who, 4, 6), x + 4, 4, 32, 56);
+            sprites.draw(g2, sprites.get(p.alive() ? "ui/heart_full" : "ui/heart_empty"), x + 46, 18, 3);
+            text(g2, String.valueOf(p.lives()), x + 88, 24, 2, CREAM);
+            sprites.draw(g2, sprites.get(bombSprite(p.bomb()) + "0"), x + 108, 14, 36, 36);
+            text(g2, p.activeBombs() + "/" + p.capacity(), x + 144, 24, 2, CREAM);
+            sprites.draw(g2, sprites.get("ui/flame"), x + 198, 16, 32, 32);
+            text(g2, String.valueOf(p.range()), x + 228, 24, 2, CREAM);
+        }
+
+        private String bombSprite(String type) {
+            return switch (type) {
+                case "PUMPED" -> "item/bomb_pumped_f";
+                case "REMOTE" -> "item/bomb_remote_f";
+                default -> "item/bomb_normal_f";
+            };
+        }
+
+        // boss: wajah iblis besar, health berupa kotak-kotak, fase, dan kotak emas saat bisa diserang
+        private void bossStatus(Graphics2D g2, BossInfo boss, int x) {
+            String face = boss != null && boss.altair() ? "enemy/altair_idle_anim_f" : "enemy/cerberus_idle_anim_f";
+            sprites.draw(g2, sprites.anim(face, 4, 6), x, 8, 40, 45);
+            if (boss == null) {
+                text(g2, "ASLEEP", x + 50, 22, 2, MUTED);
+                return;
+            }
+            for (int i = 0; i < boss.maxHealth(); i++) {
+                g2.setColor(OUTLINE);
+                g2.fillRect(x + 50 + i * 22, 14, 18, 16);
+                g2.setColor(i < boss.health() ? (boss.vulnerable() ? GOLD : RED) : STONE_DARK);
+                g2.fillRect(x + 52 + i * 22, 16, 14, 12);
+            }
+            text(g2, "PHASE " + boss.phase() + (boss.vulnerable() ? " !" : ""), x + 50, 38, 1,
+                    boss.vulnerable() ? GOLD : MUTED);
+        }
+
+        // papan permainan
+
+        private void board(Graphics2D g2, char[][] cells, List<Actor> actors) {
+            boolean gateOpen = false;
+            for (char[] row : cells) {
+                for (char ch : row) {
+                    gateOpen |= ch == 'g';
+                }
+            }
+            // lapis 1: lantai dan benda datar
+            // lapis 2: benda berdiri (urut dari atas ke bawah supaya tumpukannya benar)
+            for (int r = 0; r < cells.length; r++) {
+                for (int c = 0; c < cells[r].length; c++) {
+                    ground(g2, cells[r][c], MAP_X + c * CELL, MAP_Y + r * CELL, r, c, gateOpen);
+                }
+            }
+            for (int r = 0; r < cells.length; r++) {
+                for (int c = 0; c < cells[r].length; c++) {
+                    double x = MAP_X + c * CELL;
+                    double y = MAP_Y + r * CELL;
+                    if (cells[r][c] == '#') {
+                        // lantai tepat di bawah tembok diberi bayangan 
+                        if (r + 1 < cells.length && cells[r + 1][c] != '#') {
+                            g2.setColor(new Color(14, 8, 14, 120));
+                            g2.fillRect((int) x, (int) y + CELL, CELL, 10);
+                        }
+                    }
+                    if (cells[r][c] != '*') {
+                        standing(g2, cells[r][c], x, y, r, c);
+                    }
+                }
+                // actor yang sedang berada di baris ini digambar setelah benda di baris yang sama
+                long now = System.currentTimeMillis();
+                for (Actor a : actors) {
+                    Motion m = motions.get(a.id());
+                    if (m != null && (int) Math.floor(m.row(now) + 0.5) == r) {
+                        drawActor(g2, a, m, now);
+                    }
+                }
+            }
+            // ledakan paling atas
+            for (int r = 0; r < cells.length; r++) {
+                for (int c = 0; c < cells[r].length; c++) {
+                    if (cells[r][c] == '*') {
+                        standing(g2, '*', MAP_X + c * CELL, MAP_Y + r * CELL, r, c);
+                    }
+                }
+            }
+        }
+
+        // perbarui gerakan semua actor
+        // yang sudah hilang (mati, bom meledak) dibuang
+        private void updateMotions(List<Actor> actors) {
+            long now = System.currentTimeMillis();
+            java.util.Set<Integer> alive = new java.util.HashSet<>();
+            for (Actor a : actors) {
+                alive.add(a.id());
+                Motion m = motions.get(a.id());
+                if (m == null) {
+                    motions.put(a.id(), new Motion(a, now));
+                } else {
+                    m.update(a, now);
+                }
+            }
+            motions.keySet().retainAll(alive);
+        }
+
+        // pemain dan iblis memakai animasi lari saat bergerak dan menghadap ke arah jalannya
+        private void drawActor(Graphics2D g2, Actor a, Motion m, long now) {
+            double x = MAP_X + m.col(now) * CELL;
+            double y = MAP_Y + m.row(now) * CELL;
+            String state = m.moving(now) ? "run" : "idle";
+            boolean flip = m.facingLeft;
+            int off = a.id() & 7;
+            switch (a.kind()) {
+                case 'P' -> sprites.drawStanding(g2, sprites.anim("player/wizard_" + state + "_anim_f", 4, 8), x, y, CELL, 1, flip);
+                case '2' -> sprites.drawStanding(g2, sprites.anim("player/knight_" + state + "_anim_f", 4, 8), x, y, CELL, 1, flip);
+                case 'E' -> sprites.drawStanding(g2, sprites.anim(demon(a.id()) + state + "_anim_f", 4, 8, off), x, y, CELL, 1, flip);
+                case 'B' -> sprites.drawStanding(g2, sprites.anim("enemy/cerberus_" + state + "_anim_f", 4, 8), x, y, CELL, 1.5, flip);
+                case 'A' -> sprites.drawStanding(g2, sprites.anim("enemy/altair_" + state + "_anim_f", 4, 8), x, y, CELL, 1.5, flip);
+                default -> standing(g2, a.kind(), x, y, a.row(), a.col());
+            }
+        }
+
+        private String floorTile(int r, int c) {
+            return "tiles/floor";
+        }
+
+        private void ground(Graphics2D g2, char ch, double x, double y, int r, int c, boolean gateOpen) {
+            if (ch == '#') {
+                sprites.draw(g2, sprites.get("tiles/wall"), x, y, CELL, CELL);
+                return;
+            }
+            sprites.draw(g2, sprites.get(floorTile(r, c)), x, y, CELL, CELL);
+            // lantai sedikit digelapkan supaya tembok lebih menonjol
+            g2.setColor(new Color(14, 8, 14, 70));
+            g2.fillRect((int) x, (int) y, CELL, CELL);
+            switch (ch) {
+                case 'X' -> sprites.draw(g2, sprites.get("tiles/exit"), x, y, CELL, CELL);
+                case 'S' -> sprites.draw(g2, sprites.get(gateOpen ? "tiles/switch_on" : "tiles/switch_off"), x, y, CELL, CELL);
+                case 'G' -> sprites.draw(g2, sprites.get("tiles/gate_closed"), x, y, CELL, CELL);
+                case 'g' -> sprites.draw(g2, sprites.get("tiles/gate_open"), x, y, CELL, CELL);
+                case 'L' -> sprites.draw(g2, sprites.get("tiles/laser_on"), x, y, CELL, CELL);
+                case 'l' -> sprites.draw(g2, sprites.get("tiles/laser_off"), x, y, CELL, CELL);
+                case '!' -> {
+                    g2.setColor(new Color(195, 60, 64, 70 + (int) (40 * Math.sin(seconds() * 10))));
+                    g2.fillRect((int) x, (int) y, CELL, CELL);
+                    sprites.draw(g2, sprites.get("tiles/warning"), x, y, CELL, CELL);
+                }
+                case ':' -> {
+                    g2.setColor(GOLD);
+                    g2.fillRect((int) (x + CELL / 2 - 5), (int) (y + CELL / 2 - 5), 10, 10);
                 }
                 default -> { }
             }
         }
 
-        // ---------------------------------------------------------------- menu
-
-        private void drawMenu(Graphics2D g2, List<String> lines) {
-            drawScene(g2);
-            boolean main = !lines.isEmpty() && lines.get(0).contains("NANGOR BLAST");
-            if (main) {
-                drawLogo(g2);
-                List<String> rest = new ArrayList<>(lines.subList(1, lines.size()));
-                rest.removeIf(l -> l.startsWith("Beneath Nangor Falls"));
-                String flavor = selectedFlavor(rest);
-                drawPanel(g2, rest, 146, 198, MAP_W - 292, GOLD, flavor);
-            } else {
-                veil(g2, new Color(4, 4, 12, 120));
-                drawPanel(g2, lines, 56, 40, MAP_W - 112, GOLD, null);
-            }
-        }
-
-        private String selectedFlavor(List<String> lines) {
-            for (String line : lines) {
-                Matcher m = OPTION.matcher(line);
-                if (m.matches() && m.group(1).startsWith(">")) {
-                    int i = Integer.parseInt(m.group(2)) - 1;
-                    return (i >= 0 && i < MAIN_FLAVOR.length) ? MAIN_FLAVOR[i] : null;
-                }
-            }
-            return null;
-        }
-
-        private void drawLogo(Graphics2D g2) {
-            PixelFont.drawCentered(g2, "NANGOR", MAP_W / 2, 26, 7,
-                    new GradientPaint(0, 26, Color.WHITE, 0, 75, CREAM), INK);
-            PixelFont.drawCentered(g2, "BLAST", MAP_W / 2, 88, 9,
-                    new GradientPaint(0, 88, new Color(255, 196, 80), 0, 151, new Color(220, 60, 40)), INK);
-            g2.setFont(FLAVOR_FONT);
-            g2.setColor(CREAM);
-            centered(g2, "Beneath Nangor Falls, a hidden gem is going viral.", MAP_W / 2, 182);
-        }
-
-        // pemandangan malam: air terjun Nangor, benteng hitam yang jadi kafe viral, papan neon, dan antrean anomali
-        // digambar kecil lalu diperbesar supaya terlihat seperti pixel art
-        private void drawScene(Graphics2D g2) {
-            if (scene == null) {
-                scene = paintScene();
-            }
-            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-            g2.drawImage(scene, 0, 0, MAP_W, WIN_H, null);
-        }
-
-        private BufferedImage paintScene() {
-            int w = MAP_W / 4;
-            int h = WIN_H / 4;
-            BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D s = img.createGraphics();
-            s.setPaint(new GradientPaint(0, 0, new Color(10, 8, 30), 0, h * 0.7f, new Color(70, 26, 70)));
-            s.fillRect(0, 0, w, h);
-            Random rnd = new Random(7);
-            for (int i = 0; i < 70; i++) {
-                s.setColor(new Color(255, 250, 230, 90 + rnd.nextInt(160)));
-                s.fillRect(rnd.nextInt(w), rnd.nextInt(h / 2), 1, 1);
-            }
-            // bulan
-            s.setColor(new Color(255, 240, 200, 40));
-            s.fillOval(4, 2, 26, 26);
-            s.setColor(new Color(246, 232, 196));
-            s.fillOval(9, 7, 16, 16);
-            // tebing dan air terjun Nangor di kiri
-            s.setColor(new Color(22, 16, 34));
-            s.fillPolygon(new int[] {0, 34, 40, 36, 0}, new int[] {40, 44, 80, h, h}, 5);
-            for (int i = 0; i < 6; i++) {
-                s.setColor(i % 2 == 0 ? new Color(150, 210, 255, 170) : new Color(90, 150, 220, 150));
-                s.fillRect(8 + i * 4, 46, 3, h - 46);
-            }
-            s.setColor(new Color(200, 230, 255, 70));
-            s.fillOval(0, 112, 48, 18);
-            // cahaya neon pink di belakang benteng
-            s.setPaint(new RadialGradientPaint(92f, 72f, 50f, new float[] {0f, 1f},
-                    new Color[] {new Color(255, 80, 160, 110), new Color(255, 80, 160, 0)}));
-            s.fillRect(36, 20, 116, 110);
-            // benteng hitam
-            s.setColor(new Color(10, 8, 18));
-            s.fillRect(64, 74, 56, 50);
-            s.fillRect(56, 62, 14, 62);
-            s.fillRect(114, 58, 14, 66);
-            s.fillRect(86, 46, 12, 30);
-            s.fillPolygon(new int[] {84, 92, 100}, new int[] {46, 28, 46}, 3);
-            s.fillPolygon(new int[] {54, 63, 72}, new int[] {62, 50, 62}, 3);
-            s.fillPolygon(new int[] {112, 121, 130}, new int[] {58, 44, 58}, 3);
-            for (int bx = 64; bx < 120; bx += 6) {
-                s.fillRect(bx, 70, 3, 4);
-            }
-            // jendela kafe yang hangat
-            s.setColor(new Color(255, 190, 90));
-            int[][] windows = {{60, 70}, {60, 82}, {118, 66}, {118, 80}, {90, 54}, {70, 96}, {108, 96}};
-            for (int[] win : windows) {
-                s.fillRect(win[0], win[1], 3, 3);
-            }
-            // papan neon di atas gerbang
-            s.setColor(new Color(8, 6, 12));
-            s.fillRect(70, 77, 44, 17);
-            s.setColor(NEON);
-            s.drawRect(70, 77, 43, 16);
-            PixelFont.drawCentered(s, "CAFE", 92, 79, 1, NEON, new Color(8, 6, 12));
-            s.setColor(new Color(255, 214, 110));
-            for (int i = 0; i < 5; i++) {
-                s.fillRect(81 + i * 5, 88, 3, 3);
-            }
-            // gerbang yang terbuka dengan cahaya dari dalam
-            s.setColor(new Color(255, 170, 80));
-            s.fillRect(86, 104, 12, 20);
-            s.setColor(new Color(255, 220, 150));
-            s.fillRect(89, 108, 6, 16);
-            // lampu tumbler dari benteng ke pohon
-            for (int i = 0; i < 4; i++) {
-                int lx = 128 + i * 2;
-                int ly = 64 + (int) (Math.sin(i / 25.0 * Math.PI) * 10);
-                s.setColor(i % 3 == 0 ? NEON : (i % 3 == 1 ? CYAN : new Color(255, 214, 110)));
-                s.fillRect(lx, ly, 1, 1);
-            }
-            for (int i = 0; i < 14; i++) {
-                int lx = 36 + i * 2;
-                int ly = 58 + (int) (Math.sin(i / 13.0 * Math.PI) * 8);
-                s.setColor(i % 2 == 0 ? new Color(255, 214, 110) : NEON);
-                s.fillRect(lx, ly, 1, 1);
-            }
-            // papan neon besar di kanan: nama kafe dan rating viralnya
-            s.setColor(new Color(30, 24, 34));
-            s.fillRect(149, 76, 2, 30);
-            s.setColor(new Color(8, 6, 12));
-            s.fillRect(134, 50, 32, 26);
-            s.setColor(NEON);
-            s.drawRect(134, 50, 31, 25);
-            PixelFont.drawCentered(s, "CAFE", 150, 53, 1, NEON, new Color(8, 6, 12));
-            s.setColor(new Color(255, 214, 110));
-            for (int i = 0; i < 5; i++) {
-                s.fillRect(137 + i * 6, 63, 3, 3);
-                s.fillRect(138 + i * 6, 62, 1, 1);
-            }
-            s.setColor(CYAN);
-            s.fillRect(140, 69, 20, 1);
-            // jalan menuju gerbang
-            s.setColor(new Color(30, 22, 40));
-            s.fillPolygon(new int[] {86, 98, 122, 62}, new int[] {124, 124, h, h}, 4);
-            // antrean anomali yang mau masuk kafe
-            int[][] queue = {{100, 126}, {106, 132}, {98, 138}, {110, 140}, {90, 144}, {116, 146}};
-            for (int[] q : queue) {
-                s.setColor(new Color(110, 60, 170));
-                s.fillRect(q[0], q[1], 5, 5);
-                s.fillRect(q[0] + 1, q[1] - 1, 3, 1);
-                s.setColor(new Color(150, 255, 170));
-                s.fillRect(q[0] + 1, q[1] + 1, 1, 1);
-                s.fillRect(q[0] + 3, q[1] + 1, 1, 1);
-            }
-            // pohon pinus di kanan
-            for (int i = 0; i < 4; i++) {
-                int tx = 136 + i * 11;
-                int base = h - rnd.nextInt(8);
-                int th = 46 + rnd.nextInt(24);
-                s.setColor((i % 2 == 0) ? new Color(10, 22, 18) : new Color(14, 30, 24));
-                for (int k = 0; k < 4; k++) {
-                    int ty = base - th + k * th / 4;
-                    int half = 5 + k * 3;
-                    s.fillPolygon(new int[] {tx - half, tx, tx + half}, new int[] {ty + th / 3, ty, ty + th / 3}, 3);
-                }
-            }
-            // kabut dan kunang-kunang
-            for (int y = 104; y < 136; y += 6) {
-                s.setColor(new Color(200, 170, 230, 16));
-                s.fillRect(0, y, w, 4);
-            }
-            for (int i = 0; i < 20; i++) {
-                s.setColor(i % 3 == 0 ? new Color(255, 120, 190, 200) : new Color(160, 255, 170, 190));
-                s.fillRect(rnd.nextInt(w), 90 + rnd.nextInt(h - 90), 1, 1);
-            }
-            s.dispose();
-            return img;
-        }
-
-        private void drawResult(Graphics2D g2, boolean win, List<String> lines) {
-            Color accent = win ? GOLD : CRIMSON;
-            veil(g2, win ? new Color(20, 14, 0, 160) : new Color(30, 0, 6, 180));
-            g2.setPaint(new RadialGradientPaint(MAP_W / 2f, 120f, 300f, new float[] {0f, 1f},
-                    new Color[] {new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 110), new Color(0, 0, 0, 0)}));
-            g2.fillRect(0, 0, MAP_W, WIN_H);
-            String title = win ? "PERMANENTLY CLOSED" : "BANNED FOR LIFE";
-            GradientPaint fill = win
-                    ? new GradientPaint(0, 80, Color.WHITE, 0, 108, GOLD)
-                    : new GradientPaint(0, 80, new Color(255, 170, 170), 0, 108, CRIMSON);
-            PixelFont.drawCentered(g2, title, MAP_W / 2, 80, 4, fill, INK);
-            g2.setFont(FLAVOR_FONT);
-            g2.setColor(CREAM);
-            String sub = win
-                    ? "One star. The hidden gem is gone, and Uncle Frod is thrilled."
-                    : "Mebel: \"Deeper?! ...did they just ban you for life?\"";
-            centered(g2, sub, MAP_W / 2, 142);
-            List<String> rest = lines.isEmpty() ? lines : lines.subList(1, lines.size());
-            drawPanel(g2, rest, 146, 170, MAP_W - 292, accent, null);
-        }
-
-        // ---------------------------------------------------------------- peta
-
-        // peta, lalu lapisan gelap dengan lubang cahaya dari pemain, pintu keluar, bel, laser, dan papan neon
-        private void drawWorld(Graphics2D g2, char[][] cells, int darkness) {
-            List<float[]> lights = new ArrayList<>();
-            for (int r = 0; r < cells.length; r++) {
-                for (int c = 0; c < cells[r].length; c++) {
-                    char ch = cells[r][c];
-                    drawCell(g2, ch, c * CELL, r * CELL, r, c);
-                    float cx = c * CELL + CELL / 2f;
-                    float cy = r * CELL + CELL / 2f;
-                    switch (ch) {
-                        case 'P', '2' -> lights.add(new float[] {cx, cy, CELL * 3.2f});
-                        case 'X' -> lights.add(new float[] {cx, cy, CELL * 2.0f});
-                        case 'S' -> lights.add(new float[] {cx, cy, CELL * 1.3f});
-                        case 'L', '*', '!' -> lights.add(new float[] {cx, cy, CELL * 1.4f});
-                        case 'o', 'O', 'R' -> lights.add(new float[] {cx, cy, CELL * 1.1f});
-                        case '#' -> {
-                            if (hasTorch(r, c)) {
-                                lights.add(new float[] {cx, cy, CELL * 1.6f});
-                            }
-                        }
-                        default -> { }
-                    }
-                }
-            }
-            BufferedImage dark = new BufferedImage(MAP_W, MAP_H, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D d = dark.createGraphics();
-            d.setColor(new Color(4, 6, 20, darkness));
-            d.fillRect(0, 0, MAP_W, MAP_H);
-            d.setComposite(AlphaComposite.DstOut);
-            for (float[] l : lights) {
-                d.setPaint(new RadialGradientPaint(l[0], l[1], l[2], new float[] {0f, 1f},
-                        new Color[] {new Color(0, 0, 0, 230), new Color(0, 0, 0, 0)}));
-                d.fillOval((int) (l[0] - l[2]), (int) (l[1] - l[2]), (int) (l[2] * 2), (int) (l[2] * 2));
-            }
-            d.dispose();
-            g2.drawImage(dark, 0, 0, null);
-        }
-
-        private boolean hasTorch(int r, int c) {
-            return (r * 7 + c * 3) % 11 == 0 && r > 0;
-        }
-
-        private void drawCell(Graphics2D g2, char ch, int x, int y, int r, int c) {
-            if (ch == '#') {
-                drawWall(g2, x, y, r, c);
-                return;
-            }
-            drawFloor(g2, x, y, r, c);
+        private void standing(Graphics2D g2, char ch, double x, double y, int r, int c) {
+            int off = r * 3 + c;
             switch (ch) {
-                case 'D' -> drawTable(g2, x, y);
-                case 'X' -> drawExit(g2, x, y);
-                case 'S' -> drawSwitch(g2, x, y);
-                case 'G' -> drawSeal(g2, x, y, true);
-                case 'g' -> drawSeal(g2, x, y, false);
-                case 'L', 'l' -> drawLaser(g2, x, y, ch);
-                case '!' -> drawWarning(g2, x, y);
-                case 'o', 'O', 'R' -> drawBomb(g2, x, y, ch);
-                case 'P' -> drawSprite(g2, DEEPER, x, y);
-                case '2' -> {
-                    drawSprite(g2, DEEPER, x, y);
-                    tag(g2, x, y, "2", CYAN);
+                case 'D' -> sprites.drawStanding(g2, sprites.get("tiles/crate"), x, y, CELL, 1);
+                case 'o' -> sprites.drawStanding(g2, sprites.anim("item/bomb_normal_f", 3, 6, off), x, y, CELL, 1);
+                case 'O' -> sprites.drawStanding(g2, sprites.anim("item/bomb_pumped_f", 3, 6, off), x, y, CELL, 1.2);
+                case 'R' -> sprites.drawStanding(g2, sprites.anim("item/bomb_remote_f", 3, 6, off), x, y, CELL, 1);
+                case '+' -> item(g2, "item/powerup_bomb", x, y, off);
+                case 'f' -> item(g2, "item/powerup_fire", x, y, off);
+                case 's' -> item(g2, "item/powerup_speed", x, y, off);
+                case 'r' -> item(g2, "item/powerup_remote", x, y, off);
+                case 'h' -> item(g2, "ui/heart_full", x, y, off);
+                case '*' -> {
+                    // ledakan: lingkaran putih lalu oranye bergantian, sedikit lebih besar dari kotak
+                    String f = (System.currentTimeMillis() / 90 + off) % 2 == 0 ? "item/explosion_f0" : "item/explosion_f1";
+                    sprites.draw(g2, sprites.get(f), x - 6, y - 6, CELL + 12, CELL + 12);
                 }
-                case 'E' -> {
-                    glow(g2, x, y, ANOMALY, 90);
-                    drawSprite(g2, WAITER, x, y);
-                }
-                case 'B' -> {
-                    glow(g2, x, y, CRIMSON, 120);
-                    drawSprite(g2, BOUNCER, x, y);
-                }
-                case 'A' -> {
-                    glow(g2, x, y, new Color(90, 170, 255), 120);
-                    drawSprite(g2, OWNER, x, y);
-                }
-                case '*' -> drawBlast(g2, x, y);
-                case ':' -> drawRouteDot(g2, x, y);
-                case '.' -> { }
-                default -> drawItem(g2, x, y, ch);
+                default -> { }
             }
         }
 
-        // lantai kafe: ubin kotak-kotak di atas batu gua, kadang ada bekas cangkir kopi
-        private void drawFloor(Graphics2D g2, int x, int y, int r, int c) {
-            int half = CELL / 2;
-            for (int i = 0; i < 2; i++) {
-                for (int j = 0; j < 2; j++) {
-                    boolean dark = (i + j + r + c) % 2 == 0;
-                    g2.setColor(dark ? new Color(30, 22, 36) : new Color(52, 38, 56));
-                    g2.fillRect(x + i * half, y + j * half, half, half);
-                }
-            }
-            g2.setColor(new Color(20, 14, 24));
-            g2.fillRect(x, y + CELL - PIXEL, CELL, PIXEL);
-            g2.fillRect(x + CELL - PIXEL, y, PIXEL, CELL);
-            if ((r * 5 + c) % 7 == 0) {
-                g2.setColor(new Color(120, 74, 44, 150));
-                g2.setStroke(new BasicStroke(PIXEL));
-                g2.drawOval(x + PIXEL * 8, y + PIXEL * 8, PIXEL * 5, PIXEL * 5);
-                g2.setStroke(new BasicStroke(1));
-            }
-        }
-
-        // dinding gua dengan lampu tumbler di bagian atas; sebagian dipasangi papan neon cangkir kopi
-        private void drawWall(Graphics2D g2, int x, int y, int r, int c) {
-            g2.setColor(new Color(24, 20, 26));
-            g2.fillRect(x, y, CELL, CELL);
-            g2.setColor(new Color(40, 34, 42));
-            for (int i = 0; i < 5; i++) {
-                int bx = ((r * 3 + c * 5 + i * 7) % 12) + 1;
-                int by = ((r * 7 + c * 3 + i * 5) % 9) + 4;
-                g2.fillRect(x + bx * PIXEL, y + by * PIXEL, PIXEL * 3, PIXEL * 2);
-            }
-            g2.setColor(new Color(60, 52, 60));
-            g2.fillRect(x, y, CELL, PIXEL * 2);
-            // kabel lampu dan bohlam warna-warni
-            g2.setColor(new Color(16, 12, 16));
-            g2.fillRect(x, y + PIXEL * 2, CELL, PIXEL / 2 + 1);
-            Color[] bulbs = {new Color(255, 214, 110), NEON, CYAN};
-            for (int i = 0; i < 4; i++) {
-                g2.setColor(bulbs[(i + c) % 3]);
-                px(g2, x, y, 1 + i * 4, 3, null);
-            }
-            if (hasTorch(r, c)) {
-                g2.setColor(new Color(10, 8, 12));
-                g2.fillRect(x + PIXEL * 3, y + PIXEL * 6, PIXEL * 10, PIXEL * 8);
-                g2.setColor(NEON);
-                g2.fillRect(x + PIXEL * 5, y + PIXEL * 9, PIXEL * 5, PIXEL);
-                g2.fillRect(x + PIXEL * 5, y + PIXEL * 9, PIXEL, PIXEL * 4);
-                g2.fillRect(x + PIXEL * 9, y + PIXEL * 9, PIXEL, PIXEL * 4);
-                g2.fillRect(x + PIXEL * 5, y + PIXEL * 12, PIXEL * 5, PIXEL);
-                g2.fillRect(x + PIXEL * 10, y + PIXEL * 10, PIXEL * 2, PIXEL);
-                g2.fillRect(x + PIXEL * 11, y + PIXEL * 10, PIXEL, PIXEL * 2);
-                g2.setColor(CYAN);
-                px(g2, x, y, 6, 7, null);
-                px(g2, x, y, 8, 7, null);
-                px(g2, x, y, 7, 8, null);
-            }
-        }
-
-        // meja kafe pelanggan anomali; hancur kalau terkena ledakan review
-        private void drawTable(Graphics2D g2, int x, int y) {
-            g2.setColor(new Color(40, 24, 18));
-            g2.fillRect(x + PIXEL * 4, y + PIXEL * 9, PIXEL, PIXEL * 6);
-            g2.fillRect(x + PIXEL * 11, y + PIXEL * 9, PIXEL, PIXEL * 6);
-            g2.setColor(INK);
-            g2.fillOval(x + PIXEL, y + PIXEL * 5, PIXEL * 14, PIXEL * 6);
-            g2.setColor(new Color(236, 226, 206));
-            g2.fillOval(x + PIXEL * 2, y + PIXEL * 5, PIXEL * 12, PIXEL * 5);
-            g2.setColor(new Color(200, 50, 70));
-            for (int i = 3; i < 13; i += 3) {
-                px(g2, x, y, i, 7, null);
-            }
-            g2.fillRect(x + PIXEL * 2, y + PIXEL * 9, PIXEL * 12, PIXEL);
-            // cangkir dan lilin kecil di atas meja
-            g2.setColor(new Color(248, 244, 236));
-            g2.fillRect(x + PIXEL * 4, y + PIXEL * 3, PIXEL * 3, PIXEL * 3);
-            px(g2, x, y, 7, 4, null);
-            g2.setColor(new Color(110, 70, 40));
-            g2.fillRect(x + PIXEL * 4, y + PIXEL * 3, PIXEL * 3, PIXEL);
-            g2.setColor(new Color(255, 214, 110));
-            px(g2, x, y, 10, 3, null);
-            g2.setColor(new Color(240, 230, 210));
-            g2.fillRect(x + PIXEL * 10, y + PIXEL * 4, PIXEL, PIXEL * 2);
-        }
-
-        // pintu keluar kayu dengan papan neon EXIT hijau di atasnya
-        private void drawExit(Graphics2D g2, int x, int y) {
-            g2.setColor(INK);
-            g2.fillRect(x + PIXEL * 2, y + PIXEL, PIXEL * 12, PIXEL * 4);
-            PixelFont.drawCentered(g2, "EXIT", x + CELL / 2, y + PIXEL + 2, 1, new Color(110, 255, 140), INK);
-            g2.setColor(new Color(60, 36, 26));
-            g2.fillRect(x + PIXEL * 3, y + PIXEL * 6, PIXEL * 10, PIXEL * 10);
-            g2.setColor(new Color(96, 60, 40));
-            g2.fillRect(x + PIXEL * 4, y + PIXEL * 7, PIXEL * 8, PIXEL * 9);
-            g2.setColor(new Color(76, 46, 30));
-            g2.fillRect(x + PIXEL * 4, y + PIXEL * 11, PIXEL * 8, PIXEL);
-            g2.setColor(new Color(244, 190, 70));
-            px(g2, x, y, 10, 12, null);
-            g2.setColor(new Color(255, 220, 140, 160));
-            g2.fillRect(x + PIXEL * 4, y + CELL - PIXEL, PIXEL * 8, PIXEL);
-        }
-
-        // switch: bel layanan emas di atas alas bundar
-        private void drawSwitch(Graphics2D g2, int x, int y) {
-            g2.setColor(new Color(20, 14, 20));
-            g2.fillOval(x + PIXEL * 2, y + PIXEL * 9, PIXEL * 12, PIXEL * 5);
-            g2.setColor(new Color(150, 110, 50));
-            g2.fillRect(x + PIXEL * 3, y + PIXEL * 10, PIXEL * 10, PIXEL * 2);
-            g2.setPaint(new GradientPaint(x, y + PIXEL * 4, new Color(255, 230, 140), x, y + PIXEL * 10, new Color(200, 140, 40)));
-            g2.fillArc(x + PIXEL * 4, y + PIXEL * 5, PIXEL * 8, PIXEL * 10, 0, 180);
-            g2.setColor(new Color(244, 190, 70));
-            g2.fillRect(x + PIXEL * 7, y + PIXEL * 3, PIXEL * 2, PIXEL * 2);
-            g2.setColor(Color.WHITE);
-            px(g2, x, y, 6, 6, null);
-            g2.setColor(CYAN);
-            px(g2, x, y, 2, 4, null);
-            px(g2, x, y, 13, 4, null);
-            px(g2, x, y, 3, 2, null);
-            px(g2, x, y, 12, 2, null);
-        }
-
-        // gate: tali beludru merah antara dua tiang emas; kalau terbuka talinya terlepas
-        private void drawSeal(Graphics2D g2, int x, int y, boolean closed) {
-            Color gold = new Color(244, 190, 70);
-            Color rope = new Color(200, 30, 60);
-            g2.setColor(gold);
-            g2.fillRect(x + PIXEL * 2, y + PIXEL * 3, PIXEL * 2, PIXEL * 11);
-            g2.fillRect(x + PIXEL * 12, y + PIXEL * 3, PIXEL * 2, PIXEL * 11);
-            g2.fillRect(x + PIXEL, y + PIXEL * 14, PIXEL * 4, PIXEL);
-            g2.fillRect(x + PIXEL * 11, y + PIXEL * 14, PIXEL * 4, PIXEL);
-            g2.setColor(new Color(255, 230, 150));
-            px(g2, x, y, 2, 2, null);
-            px(g2, x, y, 3, 2, null);
-            px(g2, x, y, 12, 2, null);
-            px(g2, x, y, 13, 2, null);
-            g2.setColor(rope);
-            if (closed) {
-                int[] sag = {4, 5, 5, 6, 6, 6, 6, 5, 5, 4};
-                for (int i = 0; i < sag.length; i++) {
-                    g2.fillRect(x + PIXEL * (3 + i), y + PIXEL * sag[i], PIXEL, PIXEL * 2);
-                }
-            } else {
-                g2.fillRect(x + PIXEL * 4, y + PIXEL * 5, PIXEL, PIXEL * 7);
-                g2.fillRect(x + PIXEL * 5, y + PIXEL * 11, PIXEL, PIXEL * 2);
-            }
-        }
-
-        // sinar keamanan neon pink: menyala, mati, atau berkedip peringatan
-        private void drawLaser(Graphics2D g2, int x, int y, char ch) {
-            g2.setColor(new Color(40, 30, 44));
-            g2.fillRect(x + PIXEL, y + CELL / 2 - PIXEL * 2, PIXEL * 2, PIXEL * 4);
-            g2.fillRect(x + CELL - PIXEL * 3, y + CELL / 2 - PIXEL * 2, PIXEL * 2, PIXEL * 4);
-            if (ch == 'L') {
-                g2.setColor(new Color(255, 80, 160, 90));
-                g2.fillRect(x, y + CELL / 2 - PIXEL * 2, CELL, PIXEL * 4);
-                g2.setColor(new Color(255, 200, 230));
-                g2.fillRect(x, y + CELL / 2 - PIXEL / 2 - 1, CELL, PIXEL);
-            } else if (ch == '!') {
-                g2.setColor(EMBER);
-                for (int i = 1; i < 16; i += 3) {
-                    px(g2, x, y, i, 7, null);
-                }
-            }
-        }
-
-        // jejak rute tercepat di Map Maker: titik neon cyan di tengah tile
-        private void drawRouteDot(Graphics2D g2, int x, int y) {
-            g2.setColor(new Color(80, 240, 225, 70));
-            g2.fillOval(x + CELL / 2 - PIXEL * 3, y + CELL / 2 - PIXEL * 3, PIXEL * 6, PIXEL * 6);
-            g2.setColor(CYAN);
-            g2.fillRect(x + CELL / 2 - PIXEL, y + CELL / 2 - PIXEL, PIXEL * 2, PIXEL * 2);
-        }
-
-        // peringatan serangan: tile merah transparan dengan bingkai dan tanda seru
-        private void drawWarning(Graphics2D g2, int x, int y) {
-            g2.setColor(new Color(255, 60, 60, 80));
-            g2.fillRect(x, y, CELL, CELL);
-            g2.setColor(new Color(255, 90, 80));
-            for (int i = 0; i < CELL; i += PIXEL * 2) {
-                g2.fillRect(x + i, y, PIXEL, PIXEL);
-                g2.fillRect(x + i, y + CELL - PIXEL, PIXEL, PIXEL);
-                g2.fillRect(x, y + i, PIXEL, PIXEL);
-                g2.fillRect(x + CELL - PIXEL, y + i, PIXEL, PIXEL);
-            }
-            PixelFont.drawCentered(g2, "!", x + CELL / 2, y + CELL / 2 - 7, 2, new Color(255, 120, 110), INK);
-        }
-
-        // bom: Normal hitam, Pumped merah lebih besar, Remote dengan antena dan lampu cyan
-        private void drawBomb(Graphics2D g2, int x, int y, char ch) {
-            int size = (ch == 'O') ? PIXEL * 11 : PIXEL * 9;
-            int bx = x + (CELL - size) / 2;
-            int by = y + CELL - size - PIXEL * 2;
-            g2.setColor(INK);
-            g2.fillOval(bx - 2, by - 2, size + 4, size + 4);
-            g2.setColor(ch == 'O' ? new Color(170, 30, 50) : new Color(40, 36, 56));
-            g2.fillOval(bx, by, size, size);
-            g2.setColor(new Color(255, 255, 255, 90));
-            g2.fillOval(bx + PIXEL * 2, by + PIXEL * 2, PIXEL * 2, PIXEL * 2);
-            int top = by - PIXEL * 2;
-            g2.setColor(new Color(140, 110, 70));
-            g2.fillRect(x + CELL / 2 - PIXEL / 2, top, PIXEL, PIXEL * 2);
-            if (ch == 'R') {
-                g2.setColor(CYAN);
-                g2.fillRect(x + CELL / 2 - PIXEL, top - PIXEL * 2, PIXEL * 2, PIXEL * 2);
-            } else {
-                g2.setColor(EMBER);
-                g2.fillRect(x + CELL / 2 - PIXEL, top - PIXEL, PIXEL * 2, PIXEL);
-                g2.setColor(new Color(255, 240, 160));
-                g2.fillRect(x + CELL / 2, top - PIXEL * 2, PIXEL, PIXEL);
-            }
-        }
-
-        // label kecil di pojok tile, dipakai untuk menandai pemain kedua
-        private void tag(Graphics2D g2, int x, int y, String text, Color color) {
-            g2.setColor(INK);
-            g2.fillRect(x + CELL - 14, y, 14, 14);
-            PixelFont.drawCentered(g2, text, x + CELL - 7, y + 3, 1, color, INK);
-        }
-
-        private void drawBlast(Graphics2D g2, int x, int y) {
-            g2.setPaint(new RadialGradientPaint(x + CELL / 2f, y + CELL / 2f, CELL * 0.65f, new float[] {0f, 0.5f, 1f},
-                    new Color[] {Color.WHITE, new Color(255, 190, 80, 230), new Color(255, 90, 30, 0)}));
-            g2.fillRect(x, y, CELL, CELL);
-        }
-
-        // power-up: kristal kecil bercahaya dengan huruf jenisnya
-        private void drawItem(Graphics2D g2, int x, int y, char ch) {
-            glow(g2, x, y, GOLD, 90);
-            int cx = x + CELL / 2;
-            int cy = y + CELL / 2;
-            g2.setColor(GOLD);
-            g2.fillPolygon(new int[] {cx, cx + 11, cx, cx - 11}, new int[] {cy - 14, cy, cy + 14, cy}, 4);
-            g2.setColor(INK);
-            g2.setFont(SMALL_FONT.deriveFont(Font.BOLD));
-            centered(g2, String.valueOf(ch), cx, cy + 5);
-        }
-
-        private void glow(Graphics2D g2, int x, int y, Color c, int alpha) {
-            g2.setPaint(new RadialGradientPaint(x + CELL / 2f, y + CELL / 2f, CELL * 0.7f, new float[] {0f, 1f},
-                    new Color[] {new Color(c.getRed(), c.getGreen(), c.getBlue(), alpha), new Color(c.getRed(), c.getGreen(), c.getBlue(), 0)}));
-            g2.fillRect(x - CELL / 4, y - CELL / 4, CELL + CELL / 2, CELL + CELL / 2);
-        }
-
-        private void drawSprite(Graphics2D g2, String[] sprite, int x, int y) {
-            for (int j = 0; j < sprite.length; j++) {
-                for (int i = 0; i < sprite[j].length(); i++) {
-                    Color c = SPRITE_COLORS.get(sprite[j].charAt(i));
-                    if (c != null) {
-                        px(g2, x, y, i, j, c);
-                    }
-                }
-            }
-        }
-
-        // satu "pixel" pixel art = kotak PIXEL x PIXEL
-        private void px(Graphics2D g2, int x, int y, int i, int j, Color c) {
-            if (c != null) {
-                g2.setColor(c);
-            }
-            g2.fillRect(x + i * PIXEL, y + j * PIXEL, PIXEL, PIXEL);
-        }
-
-        private void drawCursor(Graphics2D g2, Position cursor) {
-            if (cursor == null) {
-                return;
-            }
-            int x = (cursor.col() - 1) * CELL;
-            int y = (cursor.row() - 1) * CELL;
-            g2.setColor(new Color(255, 220, 120, 60));
-            g2.fillRect(x, y, CELL, CELL);
-            g2.setColor(GOLD);
-            int len = PIXEL * 4;
-            int t = PIXEL;
-            g2.fillRect(x, y, len, t);
-            g2.fillRect(x, y, t, len);
-            g2.fillRect(x + CELL - len, y, len, t);
-            g2.fillRect(x + CELL - t, y, t, len);
-            g2.fillRect(x, y + CELL - t, len, t);
-            g2.fillRect(x, y + CELL - len, t, len);
-            g2.fillRect(x + CELL - len, y + CELL - t, len, t);
-            g2.fillRect(x + CELL - t, y + CELL - len, t, len);
-        }
-
-        // ---------------------------------------------------------------- HUD
-
-        // tiga lencana terpisah di baris atas: nyawa (kiri), waktu (tengah), skor (kanan)
-        private void drawHud(Graphics2D g2, Snapshot snap) {
-            // satu pemain: deretan hati; co-op: tiap pemain satu hati dan angka supaya tetap muat satu baris
-            List<PlayerInfo> players = snap.players();
-            if (players.size() == 1) {
-                PlayerInfo p = players.get(0);
-                int hearts = Math.max(3, p.lives());
-                badge(g2, 8, 6, 22 + hearts * 26);
-                for (int i = 0; i < hearts; i++) {
-                    drawHeart(g2, 18 + i * 26, 15, i < p.lives());
-                }
-            } else if (!players.isEmpty()) {
-                int x = 8;
-                for (PlayerInfo p : players) {
-                    String count = "x" + p.lives();
-                    int w = 66 + PixelFont.width(count, 2);
-                    badge(g2, x, 6, w);
-                    PixelFont.draw(g2, "P" + p.number(), x + 8, 17, 2, p.number() == 1 ? GOLD : CYAN, INK);
-                    drawHeart(g2, x + 34, 15, p.alive());
-                    PixelFont.draw(g2, count, x + 58, 17, 2, CREAM, INK);
-                    x += w + 6;
-                }
-            }
-            String time = String.valueOf(snap.timeLeft());
-            int tw = 52 + PixelFont.width(time, 3);
-            badge(g2, MAP_W / 2 - tw / 2, 6, tw);
-            drawHourglass(g2, MAP_W / 2 - tw / 2 + 12, 13, snap.timeLeft() <= 30);
-            Color timeColor = snap.timeLeft() <= 30 ? new Color(255, 110, 100) : CREAM;
-            PixelFont.draw(g2, time, MAP_W / 2 - tw / 2 + 40, 15, 3, timeColor, INK);
-            if (snap.score() >= 0) {
-                String score = String.valueOf(snap.score());
-                int sw = 50 + PixelFont.width(score, 3);
-                badge(g2, MAP_W - sw - 8, 6, sw);
-                drawStar(g2, MAP_W - sw + 4, 14);
-                PixelFont.draw(g2, score, MAP_W - sw + 30, 15, 3, GOLD, INK);
-            }
-        }
-
-        private void badge(Graphics2D g2, int x, int y, int w) {
-            g2.setColor(new Color(10, 9, 18, 220));
-            g2.fillRect(x, y, w, 36);
-            g2.setColor(BRONZE);
-            g2.fillRect(x, y, w, 2);
-            g2.fillRect(x, y + 34, w, 2);
-            g2.fillRect(x, y, 2, 36);
-            g2.fillRect(x + w - 2, y, 2, 36);
-            g2.setColor(GOLD);
-            g2.fillRect(x, y, 4, 4);
-            g2.fillRect(x + w - 4, y, 4, 4);
-            g2.fillRect(x, y + 32, 4, 4);
-            g2.fillRect(x + w - 4, y + 32, 4, 4);
-        }
-
-        private void drawHeart(Graphics2D g2, int x, int y, boolean full) {
-            String[] heart = {".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."};
-            g2.setColor(full ? new Color(230, 50, 70) : new Color(70, 60, 80));
-            for (int j = 0; j < heart.length; j++) {
-                for (int i = 0; i < heart[j].length(); i++) {
-                    if (heart[j].charAt(i) == '#') {
-                        g2.fillRect(x + i * 3, y + j * 3, 3, 3);
-                    }
-                }
-            }
-            if (full) {
-                g2.setColor(new Color(255, 170, 180));
-                g2.fillRect(x + 3, y + 3, 3, 3);
-            }
-        }
-
-        private void drawHourglass(Graphics2D g2, int x, int y, boolean urgent) {
-            String[] glass = {"#######", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#######"};
-            for (int j = 0; j < glass.length; j++) {
-                for (int i = 0; i < glass[j].length(); i++) {
-                    if (glass[j].charAt(i) == '#') {
-                        g2.setColor(BRONZE);
-                        g2.fillRect(x + i * 3, y + j * 3, 3, 3);
-                    }
-                }
-            }
-            g2.setColor(urgent ? new Color(255, 110, 100) : GOLD);
-            g2.fillRect(x + 6, y + 15, 9, 3);
-            g2.fillRect(x + 9, y + 9, 3, 3);
-        }
-
-        private void drawStar(Graphics2D g2, int x, int y) {
-            String[] star = {"...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", ".#...#."};
-            g2.setColor(GOLD);
-            for (int j = 0; j < star.length; j++) {
-                for (int i = 0; i < star[j].length(); i++) {
-                    if (star[j].charAt(i) == '#') {
-                        g2.fillRect(x + i * 3, y + j * 3, 3, 3);
-                    }
-                }
-            }
-        }
-
-        // ---------------------------------------------------------------- panel bawah
-
-        // panel bawah: nama kafe, status tiap pemain, boss yang aktif, dan musuh tersisa
-        private void drawBottomBar(Graphics2D g2, Snapshot snap) {
-            bottomPanel(g2);
-            PixelFont.draw(g2, "THE BLACK FORTRESS CAFE", 16, MAP_H + 12, 2, GOLD, INK);
-            drawRating(g2, MAP_W - 92, MAP_H + 10);
-            g2.setFont(SMALL_FONT);
-            int y = MAP_H + 46;
-            for (PlayerInfo p : snap.players()) {
-                g2.setColor(p.number() == 1 ? GOLD : CYAN);
-                g2.drawString("P" + p.number(), 16, y);
-                g2.setColor(p.alive() ? CREAM : MUTED);
-                String status = !p.alive() ? "   out" : (p.respawning() ? "   respawning..." : "");
-                g2.drawString("lives " + p.lives() + "/" + Player.MAX_LIVES
-                        + "     bomb " + p.bomb()
-                        + "     bombs " + p.activeBombs() + "/" + p.capacity()
-                        + "     range " + p.range()
-                        + "     remote " + (p.remote() ? "yes" : "no") + status, 48, y);
-                y += 20;
-            }
-            BossInfo boss = snap.boss();
-            int bossY = MAP_H + BAR_H - 14;
-            if (boss != null) {
-                g2.setColor(boss.vulnerable() ? new Color(255, 120, 110) : CREAM);
-                String head = boss.name().toUpperCase() + "   phase " + boss.phase();
-                g2.drawString(head, 16, bossY);
-                int barX = 16 + g2.getFontMetrics().stringWidth(head) + 12;
-                for (int i = 0; i < boss.maxHealth(); i++) {
-                    g2.setColor(i < boss.health() ? new Color(220, 50, 70) : new Color(60, 50, 70));
-                    g2.fillRect(barX + i * 18, bossY - 11, 14, 12);
-                }
-                int after = barX + boss.maxHealth() * 18 + 8;
-                g2.setColor(CREAM);
-                g2.drawString(boss.health() + "/" + boss.maxHealth()
-                        + (boss.vulnerable() ? "   VULNERABLE!" : ""), after, bossY);
-            } else {
-                g2.setColor(MUTED);
-                g2.drawString("p  pause     Leave a 1-star review on every anomaly, then find the exit (X).", 16, bossY);
-            }
-            g2.setColor(CREAM);
-            String left = "waiters left: " + snap.enemiesLeft();
-            g2.drawString(left, MAP_W - 108 - g2.getFontMetrics().stringWidth(left), MAP_H + 24);
-        }
-
-        // rating kafe: satu bintang terisi, empat kosong
-        private void drawRating(Graphics2D g2, int x, int y) {
-            String[] star = {"...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", ".#...#."};
-            for (int n = 0; n < 5; n++) {
-                g2.setColor(n == 0 ? GOLD : new Color(80, 70, 96));
-                for (int j = 0; j < star.length; j++) {
-                    for (int i = 0; i < star[j].length(); i++) {
-                        if (star[j].charAt(i) == '#') {
-                            g2.fillRect(x + n * 16 + i * 2, y + j * 2, 2, 2);
-                        }
-                    }
-                }
-            }
-        }
-
-        private void drawMakerBar(Graphics2D g2, Snapshot snap) {
-            bottomPanel(g2);
-            char[] brushes = {'.', '#', 'D', 'P', 'E', 'B', 'X', 'S', 'G', 'L'};
-            int size = 34;
-            int x = 14;
-            for (char b : brushes) {
-                drawMiniTile(g2, b, x, MAP_H + 12, size);
-                if (b == snap.brush()) {
-                    g2.setColor(GOLD);
-                    g2.setStroke(new BasicStroke(3));
-                    g2.drawRect(x - 3, MAP_H + 9, size + 6, size + 6);
-                    g2.setStroke(new BasicStroke(1));
-                }
-                x += size + 8;
-            }
-            PixelFont.draw(g2, "NEW", x + 4, MAP_H + 14, 2, GOLD, INK);
-            PixelFont.draw(g2, "BRANCH", x + 4, MAP_H + 32, 2, GOLD, INK);
-            g2.setFont(TEXT_FONT);
-            g2.setColor(CREAM);
-            String msg = snap.makerMessage() == null ? "" : snap.makerMessage();
-            List<String> parts = wrap(g2, msg, MAP_W - 28);
-            int y = MAP_H + 70;
-            for (String part : parts.subList(0, Math.min(2, parts.size()))) {
-                g2.drawString(part, 14, y);
-                y += 18;
-            }
-            g2.setFont(SMALL_FONT);
-            g2.setColor(MUTED);
-            g2.drawString("w a s d  move    space  place    e  brush    f  save    r  route    p  save+play    ESC  leave", 14, MAP_H + BAR_H - 8);
-        }
-
-        private void drawMiniTile(Graphics2D g2, char ch, int x, int y, int size) {
-            AffineTransform old = g2.getTransform();
-            g2.translate(x, y);
-            g2.scale(size / (double) CELL, size / (double) CELL);
-            drawCell(g2, ch, 0, 0, 1, 1);
-            g2.setTransform(old);
-        }
-
-        private void bottomPanel(Graphics2D g2) {
-            g2.setPaint(new GradientPaint(0, MAP_H, new Color(22, 18, 34), 0, WIN_H, INK));
-            g2.fillRect(0, MAP_H, MAP_W, BAR_H);
-            g2.setColor(BRONZE);
-            g2.fillRect(0, MAP_H, MAP_W, 3);
-            g2.setColor(GOLD);
-            for (int x = 0; x < MAP_W; x += 48) {
-                g2.fillRect(x + 22, MAP_H - 1, 4, 5);
-            }
-        }
-
-        // ---------------------------------------------------------------- panel menu
-
-        // panel berisi baris dari MenuScreen: judul, kalimat kecil, pilihan menu, pesan error, atau teks biasa
-        private void drawPanel(Graphics2D g2, List<String> lines, int x, int y, int w, Color accent, String flavor) {
-            List<String[]> rows = new ArrayList<>();
-            g2.setFont(TEXT_FONT);
-            boolean titled = false;
-            for (String line : lines) {
-                if (line.startsWith("===")) {
-                    rows.add(new String[] {"title", line.replace("=", "").trim()});
-                    titled = true;
-                    if (flavor != null) {
-                        rows.add(new String[] {"flavor", flavor});
-                    }
-                } else if (OPTION.matcher(line).matches()) {
-                    rows.add(new String[] {"option", line});
-                } else if (line.startsWith("! ")) {
-                    for (String part : wrap(g2, line.substring(2), w - 40)) {
-                        rows.add(new String[] {"error", part});
-                    }
-                } else if (line.isBlank()) {
-                    rows.add(new String[] {"gap", ""});
-                } else {
-                    for (String part : wrap(g2, line, w - 40)) {
-                        rows.add(new String[] {"text", part});
-                    }
-                }
-            }
-            if (!titled && flavor != null) {
-                rows.add(0, new String[] {"flavor", flavor});
-            }
-            int h = 26;
-            for (String[] row : rows) {
-                h += heightOf(row[0]);
-            }
-            frameBox(g2, x, y, w, h, accent);
-
-            int cy = y + 14;
-            for (String[] row : rows) {
-                switch (row[0]) {
-                    case "title" -> {
-                        int scale = PixelFont.width(row[1], 3) <= w - 40 ? 3 : 2;
-                        PixelFont.drawCentered(g2, row[1], x + w / 2, cy + 8, scale,
-                                new GradientPaint(0, cy + 8, CREAM, 0, cy + 30, accent), INK);
-                    }
-                    case "flavor" -> {
-                        g2.setFont(FLAVOR_FONT);
-                        g2.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 230));
-                        centered(g2, row[1], x + w / 2, cy + 16);
-                    }
-                    case "option" -> drawOption(g2, row[1], x + 20, cy + 3, w - 40, accent);
-                    case "error" -> {
-                        g2.setFont(TEXT_FONT.deriveFont(Font.BOLD));
-                        g2.setColor(new Color(255, 110, 110));
-                        g2.drawString(row[1], x + 20, cy + 16);
-                    }
-                    case "text" -> {
-                        g2.setFont(TEXT_FONT);
-                        g2.setColor(TEXT);
-                        g2.drawString(row[1], x + 20, cy + 16);
-                    }
-                    default -> { }
-                }
-                cy += heightOf(row[0]);
-            }
-        }
-
-        private int heightOf(String kind) {
-            return switch (kind) {
-                case "title" -> 42;
-                case "flavor" -> 26;
-                case "option" -> 31;
-                case "gap" -> 10;
-                default -> 21;
+        // tiga jenis iblis kecil; jenisnya tetap untuk satu iblis karena dipilih dari id-nya
+        private String demon(int id) {
+            return switch (Math.floorMod(id, 3)) {
+                case 0 -> "enemy/chort_";
+                case 1 -> "enemy/imp_";
+                default -> "enemy/wogol_";
             };
         }
 
-        // bingkai panel bergaya pixel: garis perunggu, sudut emas
-        private void frameBox(Graphics2D g2, int x, int y, int w, int h, Color accent) {
-            g2.setColor(PANEL);
-            g2.fillRect(x, y, w, h);
-            g2.setColor(BRONZE);
-            g2.fillRect(x, y, w, 3);
-            g2.fillRect(x, y + h - 3, w, 3);
-            g2.fillRect(x, y, 3, h);
-            g2.fillRect(x + w - 3, y, 3, h);
-            g2.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 70));
-            g2.drawRect(x + 6, y + 6, w - 13, h - 13);
-            g2.setColor(accent);
-            int[][] corners = {{x - 3, y - 3}, {x + w - 6, y - 3}, {x - 3, y + h - 6}, {x + w - 6, y + h - 6}};
-            for (int[] c : corners) {
-                g2.fillRect(c[0], c[1], 9, 9);
-                g2.setColor(INK);
-                g2.fillRect(c[0] + 3, c[1] + 3, 3, 3);
-                g2.setColor(accent);
-            }
+        // power-up mengambang naik turun pelan
+        private void item(Graphics2D g2, String name, double x, double y, int off) {
+            double bob = Math.sin(seconds() * 4 + off) * 3;
+            sprites.draw(g2, sprites.get(name), x + 8, y + 6 + bob, CELL - 16, CELL - 16);
         }
 
-        // satu tombol pilihan; yang terpilih bercahaya dengan lentera kecil di kiri
-        private void drawOption(Graphics2D g2, String line, int x, int y, int w, Color accent) {
-            Matcher m = OPTION.matcher(line);
-            if (!m.matches()) {
-                return;
-            }
-            boolean selected = m.group(1).startsWith(">");
-            String label = m.group(2) + ".  " + m.group(3);
-            if (selected) {
-                g2.setPaint(new GradientPaint(x, y, accent, x + w, y, new Color(accent.getRed() / 3, accent.getGreen() / 3, accent.getBlue() / 3)));
-                g2.fillRect(x, y, w, 26);
-                g2.setColor(CREAM);
-                g2.fillRect(x, y, w, 2);
-                drawLantern(g2, x + 8, y + 3);
-                g2.setColor(INK);
-            } else {
-                g2.setColor(new Color(30, 27, 44));
-                g2.fillRect(x, y, w, 26);
-                g2.setColor(new Color(60, 54, 80));
-                g2.fillRect(x, y + 24, w, 2);
-                g2.setColor(TEXT);
-            }
-            g2.setFont(OPTION_FONT);
-            g2.drawString(label, x + 32, y + 19);
-        }
+        // pause, menang, kalah
 
-        private void drawLantern(Graphics2D g2, int x, int y) {
-            g2.setColor(INK);
-            g2.fillRect(x + 4, y, 6, 2);
-            g2.fillRect(x + 2, y + 2, 10, 2);
-            g2.fillRect(x + 2, y + 16, 10, 3);
-            g2.setColor(new Color(255, 214, 110));
-            g2.fillRect(x + 3, y + 4, 8, 12);
-            g2.setColor(Color.WHITE);
-            g2.fillRect(x + 6, y + 7, 2, 5);
-        }
-
-        private void veil(Graphics2D g2, Color c) {
-            g2.setColor(c);
-            g2.fillRect(0, 0, getWidth(), getHeight());
-        }
-
-        private void centered(Graphics2D g2, String text, int cx, int baseline) {
-            FontMetrics fm = g2.getFontMetrics();
-            g2.drawString(text, cx - fm.stringWidth(text) / 2, baseline);
-        }
-
-        // pecah kalimat panjang supaya tidak keluar dari panel
-        private List<String> wrap(Graphics2D g2, String line, int maxWidth) {
-            FontMetrics fm = g2.getFontMetrics();
-            if (fm.stringWidth(line) <= maxWidth) {
-                return List.of(line);
-            }
-            List<String> parts = new ArrayList<>();
-            StringBuilder cur = new StringBuilder();
-            for (String word : line.split(" ")) {
-                String next = (cur.length() == 0) ? word : cur + " " + word;
-                if (cur.length() > 0 && fm.stringWidth(next) > maxWidth) {
-                    parts.add(cur.toString());
-                    cur = new StringBuilder(word);
-                } else {
-                    cur = new StringBuilder(next);
+        // dialog pause / menang / kalah
+        private void drawDialog(Graphics2D g2, List<String> lines, GameState state) {
+            int w = 640;
+            int h = 420;
+            int x = W / 2 - w / 2;
+            int y = 150;
+            panel(g2, x, y, w, h);
+            double t = seconds();
+            Color titleColor = GOLD;
+            switch (state) {
+                case WIN -> {
+                    // tumpukan emas dan peti harta di kiri-kanan judul
+                    sprites.draw(g2, sprites.get("ui/gold_pile"), x + 28, y + 40, 2);
+                    sprites.draw(g2, sprites.anim("ui/chest_f", 3, 3), x + w - 88, y + 30, 4);
+                }
+                case LOSE -> {
+                    titleColor = RED;
+                    sprites.draw(g2, sprites.get("ui/skull"), x + 40, y + 34, 4);
+                    sprites.draw(g2, sprites.anim("ui/ghost_f", 4, 6), x + w - 100, y + 26 + Math.sin(t * 2) * 4, 4);
+                }
+                default -> {
+                    // pause: penyihir dan ksatria beristirahat
+                    sprites.draw(g2, sprites.anim("player/wizard_idle_anim_f", 4, 4), x + 36, y + 20, 3);
+                    sprites.draw(g2, sprites.anim("player/knight_idle_anim_f", 4, 4), x + w - 84, y + 20, 3);
                 }
             }
-            parts.add(cur.toString());
-            return parts;
+            int oy = y + 200;
+            for (String line : lines) {
+                Matcher m = OPTION.matcher(line);
+                if (m.matches()) {
+                    option(g2, m.group(3), m.group(1).startsWith(">"), x + 60, oy, w - 120);
+                    oy += 52;
+                } else if (line.startsWith("===")) {
+                    String title = line.replace("=", "").trim();
+                    centered(g2, title, W / 2, y + 44, GameFont.width(g2, title, 6) > w - 220 ? 4 : 6, titleColor);
+                } else if (!line.isBlank()) {
+                    centered(g2, line.replaceFirst("^! ", ""), W / 2, y + 130, 3,
+                            line.startsWith("!") ? RED : CREAM);
+                }
+            }
+        }
+
+        // Map Maker: papan rancangan cerah (Kenney)
+
+        private void drawMaker(Graphics2D g2, Snapshot snap) {
+            // meja kerja: kayu gelap dengan papan rancangan di tengah
+            g2.setColor(new Color(58, 40, 36));
+            g2.fillRect(0, 0, W, H);
+            g2.setColor(new Color(72, 50, 42));
+            for (int yy = BAR_H; yy < H; yy += 24) {
+                g2.fillRect(0, yy, W, 2);
+            }
+            g2.setColor(OUTLINE);
+            g2.fillRect(MAP_X - 10, MAP_Y - 10, MAP_W + 20, MAP_H + 20);
+            char[][] cells = snap.cells();
+            for (int r = 0; r < cells.length; r++) {
+                for (int c = 0; c < cells[r].length; c++) {
+                    forgeCell(g2, cells[r][c], MAP_X + c * CELL, MAP_Y + r * CELL, r, c, CELL);
+                }
+            }
+            if (snap.cursor() != null) {
+                double x = MAP_X + (snap.cursor().col() - 1) * CELL;
+                double y = MAP_Y + (snap.cursor().row() - 1) * CELL;
+                sprites.draw(g2, sprites.get("ui/cursor"), x - 8, y - 8, CELL + 16, CELL + 16);
+            }
+            bar(g2);
+            char[] brushes = {'.', '#', 'D', 'P', 'E', 'B', 'X', 'S', 'G', 'L'};
+            for (int i = 0; i < brushes.length; i++) {
+                int bx = 16 + i * 44;
+                forgeCell(g2, brushes[i], bx, 14, 1, 1, 36);
+                if (brushes[i] == snap.brush()) {
+                    g2.setColor(GOLD);
+                    g2.fillRect(bx - 3, 52, 42, 4);
+                }
+            }
+            int tx = 470;
+            if (snap.makerMessage() != null) {
+                List<String> parts = wrap(snap.makerMessage(), (W - tx - 16) / 16);
+                text(g2, parts.get(0), tx, 12, 2, CREAM);
+                if (parts.size() > 1) {
+                    text(g2, parts.get(1), tx, 34, 2, CREAM);
+                }
+            } else {
+                text(g2, "WASD MOVE  SPACE PLACE  E BRUSH  F SAVE", tx, 12, 2, MUTED);
+                text(g2, "R ROUTE  P SAVE + PLAY  ESC LEAVE", tx, 34, 2, MUTED);
+            }
+        }
+
+        // satu kotak di papan rancangan
+        private void forgeCell(Graphics2D g2, char ch, double x, double y, int r, int c, double size) {
+            if (ch == '#') {
+                sprites.draw(g2, sprites.get("forge/tile_0040"), x, y, size, size);
+                return;
+            }
+            int seed = (r * 7 + c * 13) % 11;
+            sprites.draw(g2, sprites.get(seed == 0 ? "forge/tile_0049" : (seed == 5 ? "forge/tile_0042" : "forge/tile_0048")), x, y, size, size);
+            String top = switch (ch) {
+                case 'D' -> "forge/tile_0063";
+                case 'X' -> "forge/tile_0045";
+                case 'S' -> "forge/tile_0031";
+                case 'G' -> "forge/tile_0068";
+                case 'L', 'l' -> "forge/tile_0029";
+                case 'P' -> "forge/tile_0084";
+                case 'E' -> "forge/tile_0110";
+                case 'B' -> "forge/tile_0109";
+                default -> null;
+            };
+            if (top != null) {
+                sprites.draw(g2, sprites.get(top), x, y, size, size);
+            }
+            if (ch == ':') {
+                g2.setColor(RED);
+                g2.fillRect((int) (x + size / 2 - 5), (int) (y + size / 2 - 5), 10, 10);
+            }
+        }
+
+        // pecah teks per kata supaya muat dalam jumlah huruf tertentu
+        private List<String> wrap(String s, int maxChars) {
+            List<String> out = new ArrayList<>();
+            StringBuilder line = new StringBuilder();
+            for (String word : s.split(" ")) {
+                if (line.length() + word.length() + 1 > maxChars && line.length() > 0) {
+                    out.add(line.toString());
+                    line = new StringBuilder();
+                }
+                if (line.length() > 0) {
+                    line.append(' ');
+                }
+                line.append(word);
+            }
+            out.add(line.toString());
+            return out;
         }
     }
 }

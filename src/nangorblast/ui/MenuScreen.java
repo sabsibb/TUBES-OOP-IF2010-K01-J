@@ -13,7 +13,7 @@ public class MenuScreen {
     private static final String CUSTOM_MAP_PATH = "config/maps/custom.txt";
     private static final String[] MAIN_OPTIONS = {
         "Start Game",
-        "Start Game (Co-op)",
+        "Co-op (2 Players)",
         "Map Maker",
         "Play Custom Map",
         "How to Play",
@@ -28,9 +28,9 @@ public class MenuScreen {
         MenuAction.EXIT
     };
     private static final int HOW_TO_PLAY_INDEX = 4;
-    private static final String[] PAUSE_OPTIONS = {"Resume", "Restart", "Back to Main Menu"};
+    private static final String[] PAUSE_OPTIONS = {"Resume", "Restart", "Main Menu"};
     private static final MenuAction[] PAUSE_ACTIONS = {MenuAction.RESUME, MenuAction.RESTART, MenuAction.BACK_TO_MENU};
-    private static final String[] RESULT_OPTIONS = {"Play Again", "Back to Main Menu", "Exit"};
+    private static final String[] RESULT_OPTIONS = {"Play Again", "Main Menu", "Exit"};
     private static final MenuAction[] RESULT_ACTIONS = {MenuAction.RESTART, MenuAction.BACK_TO_MENU, MenuAction.EXIT};
 
     private final MapMaker mapMaker = new MapMaker(MapLoader.createDefault());
@@ -65,7 +65,7 @@ public class MenuScreen {
                 page = MenuPage.MAIN;
                 inputError = null;
             } else {
-                inputError = "Press b or ESC to return to the main menu.";
+                inputError = "Press b or ESC to go back.";
             }
             return MenuAction.NONE;
         }
@@ -103,9 +103,13 @@ public class MenuScreen {
         return MenuAction.NONE;
     }
 
+    // sorotan kembali ke pilihan pertama setiap kali sebuah aksi dijalankan,
+    // supaya menu berikutnya (pause, menang, kalah) tidak mewarisi posisi sorotan lama
     private MenuAction pick(MenuAction a) {
         if (a == MenuAction.BACK_TO_MENU || a == MenuAction.RESTART || a == MenuAction.RESUME) {
             page = MenuPage.MAIN;
+        }
+        if (a != MenuAction.NONE) {
             selected = 0;
         }
         return a;
@@ -122,7 +126,7 @@ public class MenuScreen {
                 }
                 game.getErrorMessage().ifPresent(msg -> {
                     lines.add("");
-                    lines.add("This branch failed inspection: " + msg);
+                    lines.add("The custom map is invalid: " + msg);
                 });
                 break;
             case PAUSED:
@@ -149,7 +153,7 @@ public class MenuScreen {
     private List<String> mainMenuLines() {
         List<String> lines = new ArrayList<>();
         lines.add("=== NANGOR BLAST ===");
-        lines.add("Beneath Nangor Falls, a hidden gem is going viral.");
+        lines.add("Beneath Nangor Falls, the Black Fortress awakens.");
         lines.add("");
         addOptions(lines, MAIN_OPTIONS);
         lines.add("");
@@ -159,14 +163,14 @@ public class MenuScreen {
 
     private List<String> pauseLines() {
         List<String> lines = new ArrayList<>();
-        lines.add("=== COFFEE BREAK ===");
+        lines.add("=== PAUSED ===");
         addOptions(lines, PAUSE_OPTIONS);
         return lines;
     }
 
     private List<String> resultLines(Game game) {
         List<String> lines = new ArrayList<>();
-        lines.add(game.getGameState() == GameState.WIN ? "=== PERMANENTLY CLOSED ===" : "=== BANNED FOR LIFE ===");
+        lines.add(game.getGameState() == GameState.WIN ? "=== YOU WIN ===" : "=== GAME OVER ===");
         lines.add("Final score: " + game.getScore().getValue());
         lines.add("");
         addOptions(lines, RESULT_OPTIONS);
@@ -175,7 +179,7 @@ public class MenuScreen {
 
     private List<String> mapMakerLines() {
         List<String> lines = new ArrayList<>();
-        lines.add("=== OPEN A NEW BRANCH ===   brush: " + mapMaker.getBrush());
+        lines.add("=== MAP MAKER ===   brush: " + mapMaker.getBrush());
         lines.add("move: w a s d / arrows   place: space / Enter");
         lines.add("next brush: e   save: f   route: r   save and play: p");
         lines.add("leave: ESC");
@@ -190,18 +194,20 @@ public class MenuScreen {
     private List<String> howToPlayLines() {
         List<String> lines = new ArrayList<>();
         lines.add("=== HOW TO PLAY ===");
-        lines.add("The Black Fortress is the anomalies' viral hidden-gem cafe.");
-        lines.add("Uncle Frod wants it closed. Review-bomb every anomaly, beat");
-        lines.add("Cerberus and Altair, then reach the exit (X) within 300 s.");
+        lines.add("Demons rule the Black Fortress.");
+        lines.add("Defeat all five, beat Cerberus");
+        lines.add("and Altair, then escape through");
+        lines.add("the exit (X) within 300 s.");
         lines.add("");
-        lines.add("Player 1: w a s d move, b place bomb, e switch bomb,");
-        lines.add("          q detonate, f kick");
-        lines.add("Player 2: i j k l / arrows move, n place bomb,");
-        lines.add("          m switch bomb, u detonate, o kick");
+        lines.add("Player 1: w a s d, b, e, q, f");
+        lines.add("Player 2: i j k l or arrows, n, m, u, o");
+        lines.add("(move, bomb, switch bomb,");
+        lines.add("detonate, kick)");
         lines.add("Pause: p or ESC");
         lines.add("");
-        lines.add("Ring the service bell (S) to drop every velvet rope (G) and");
-        lines.add("switch off the neon lasers (L) for 6 seconds.");
+        lines.add("Step on a switch (S) to open");
+        lines.add("every gate (G) and turn off the");
+        lines.add("lasers (L) for 6 seconds.");
         lines.add("");
         lines.add("b: back");
         return lines;
@@ -211,9 +217,11 @@ public class MenuScreen {
         return mapMaker;
     }
 
+    // kalau sorotan tersisa dari menu lain dan melebihi jumlah pilihan, sorot pilihan pertama
     private void addOptions(List<String> lines, String[] options) {
+        int shown = (selected < options.length) ? selected : 0;
         for (int i = 0; i < options.length; i++) {
-            String mark = (i == selected) ? "> " : "  ";
+            String mark = (i == shown) ? "> " : "  ";
             lines.add(mark + (i + 1) + ". " + options[i]);
         }
     }
