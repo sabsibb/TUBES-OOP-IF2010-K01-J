@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -88,6 +89,7 @@ public final class Game implements Updatable, Resettable {
         bombSystem.update(dt, this);
         powerUpSpawner.update(dt, this);
         currentMap.update(dt);
+        placeRespawningPlayers();
         checkEnd();
     }
 
@@ -199,14 +201,51 @@ public final class Game implements Updatable, Resettable {
         if (count == 2) {
             players.add(new Player(1, map.findNearestWalkable(spawn, Set.of(spawn))));
         }
-        enemyManager = new EnemyManager(map, this);
         bombSystem = new BombSystem();
         powerUpSpawner = new PowerUpSpawner(random);
+        powerUpSpawner.prepare(map);
         score = new Score();
+        // paling akhir, musuh bisa langsung butuh bomb/skor/pemain
+        enemyManager = new EnemyManager(map, this);
         timer.reset();
 
         changeState(GameState.PLAYING);
         log.info("game dimulai: {} pemain, peta {}", count, path);
+    }
+
+    /** F01.2.4: respawn di spawn, kalau lagi ditempati cari tile kosong terdekat. */
+    private void placeRespawningPlayers() {
+        for (Player p : players) {
+            if (!p.isWaitingRespawn()) {
+                continue;
+            }
+            Position spawn = p.getSpawn();
+            Position target = spawn;
+            if (enemyManager.isOccupied(spawn) || bombSystem.hasBombAt(spawn) || otherPlayerAt(spawn, p)) {
+                Set<Position> taken = new HashSet<>();
+                for (Player other : players) {
+                    if (other != p && other.isAlive()) {
+                        taken.add(other.getPosition());
+                    }
+                }
+                bombSystem.getBombs().forEach(b -> taken.add(b.getPosition()));
+                enemyManager.getEnemies().stream()
+                        .filter(e -> e.isActive())
+                        .forEach(e -> taken.add(e.getPosition()));
+                taken.add(spawn);
+                target = currentMap.findNearestWalkable(spawn, taken);
+            }
+            p.respawnAt(target);
+        }
+    }
+
+    private boolean otherPlayerAt(Position pos, Player self) {
+        for (Player other : players) {
+            if (other != self && other.isAlive() && other.getPosition().equals(pos)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** F09.4, dicek di akhir setiap siklus. */
