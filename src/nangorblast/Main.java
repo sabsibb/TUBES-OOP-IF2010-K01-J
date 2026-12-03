@@ -1,7 +1,6 @@
 package nangorblast;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 
@@ -18,7 +17,6 @@ import org.slf4j.LoggerFactory;
 
 import nangorblast.engine.Game;
 import nangorblast.engine.GameLoop;
-import nangorblast.engine.HighScoreBoard;
 import nangorblast.engine.KeyMap;
 import nangorblast.engine.input.GuiInputHandler;
 import nangorblast.engine.input.InputHandler;
@@ -36,7 +34,6 @@ public final class Main {
 
     private static final Logger log = LoggerFactory.getLogger(Main.class);
     private static final int QUEUE_CAPACITY = 64;
-    private static final Path HIGH_SCORE_FILE = Path.of("config", "highscores.txt");
 
     private enum Mode { TERMINAL, GUI }
 
@@ -57,9 +54,7 @@ public final class Main {
         Thread.setDefaultUncaughtExceptionHandler(
                 (t, e) -> log.error("thread {} berhenti karena error", t.getName(), e));
 
-        HighScoreBoard board = new HighScoreBoard(HIGH_SCORE_FILE);
-        board.load();
-        Game game = new Game(board);
+        Game game = new Game();
         MenuScreen menu = new MenuScreen();
         KeyMap keyMap = new KeyMap(menu);
         BlockingQueue<Character> queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
