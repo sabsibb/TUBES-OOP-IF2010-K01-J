@@ -12,7 +12,13 @@ import org.slf4j.LoggerFactory;
 
 import nangorblast.core.GameState;
 import nangorblast.core.Position;
+import nangorblast.enemy.Boss;
+import nangorblast.enemy.Enemy;
+import nangorblast.enemy.EnemyManager;
 import nangorblast.engine.Game;
+import nangorblast.player.Bomb;
+import nangorblast.player.Player;
+import nangorblast.player.PowerUp;
 import nangorblast.world.Block;
 import nangorblast.world.GameMap;
 import nangorblast.world.Tile;
@@ -76,7 +82,7 @@ public class TerminalRenderer implements Renderer {
         return top + GameMap.ROWS;
     }
 
-    // peta yang sedang diedit, petak di bawah kursor diberi kurung [ ]
+    // peta yang sedang diedit; petak di bawah kursor diberi kurung [ ]
     private int drawMapMaker(TextGraphics g, int top) {
         MapMaker maker = menuScreen.getMapMaker();
         char[][] cells = maker.getCells();
@@ -92,22 +98,85 @@ public class TerminalRenderer implements Renderer {
         return top + cells.length;
     }
 
+    // HUD di bawah peta: waktu, skor, musuh tersisa, tiap pemain, lalu boss yang sedang aktif
     private int drawHud(TextGraphics g, Game game, int row) {
-        StringBuilder hud = new StringBuilder();
-        hud.append("Waktu: ").append(game.getTimer().getRemainingSeconds()).append(" s");
-        // nanti: skor dari game.getScore() (Jevon)
-        g.putString(0, row++, hud.toString());
-        // nanti: nyawa dan jenis bomb terpilih tiap pemain dari game.getPlayers() (Jevon)
+        EnemyManager enemies = game.getEnemyManager();
+        int enemiesLeft = (enemies == null) ? 0 : enemies.getEnemies().size();
+        g.putString(0, row++, "Time left: " + game.getTimer().getRemainingSeconds() + " s"
+                + "   Score: " + game.getScore().getValue()
+                + "   Waiters left: " + enemiesLeft);
+        for (Player p : game.getPlayers()) {
+            g.putString(0, row++, playerLine(p));
+        }
+        Boss boss = (enemies == null) ? null : enemies.getCurrentBoss();
+        if (boss != null) {
+            g.putString(0, row++, bossLine(boss));
+        }
         return row;
     }
 
-    // simbol benda yang menimpa peta, yang ditambah belakangan menang
+    // contoh: P1  lives 3/5  bomb NORMAL  bombs 0/1  range 1  remote: no
+    private String playerLine(Player p) {
+        String status = !p.isAlive() ? "  (out)" : (p.isWaitingRespawn() ? "  (respawning)" : "");
+        return "P" + (p.getIndex() + 1)
+                + "  lives " + p.getLives() + "/" + Player.MAX_LIVES
+                + "  bomb " + p.getSelectedBombType()
+                + "  bombs " + p.getActiveBombs() + "/" + p.getBombCapacity()
+                + "  range " + p.getBlastRange()
+                + "  remote: " + (p.hasRemoteDetonator() ? "yes" : "no")
+                + status;
+    }
+
+    // contoh: Boss Cerberus  HP 3/4  phase 1  VULNERABLE
+    private String bossLine(Boss boss) {
+        return "Boss " + boss.getClass().getSimpleName()
+                + "  HP " + boss.getHealth() + "/" + boss.getMaxHealth()
+                + "  phase " + boss.getCurrentPhase()
+                + (boss.isVulnerable() ? "  VULNERABLE" : "");
+    }
+
+    // simbol benda yang menimpa peta; yang ditambah belakangan menang,
+    // jadi peringatan dan serangan ditaruh paling akhir supaya tidak tertimpa pemain
     private Map<Position, Character> overlay(Game game) {
         Map<Position, Character> over = new HashMap<>();
-        // nanti: power-up dari game.getPowerUpSpawner() (Jevon)
-        // nanti: bomb dan ledakan '*' dari game.getBombSystem() (Jevon)
-        // nanti: musuh 'E' dan boss 'B' dari game.getEnemyManager() (Farrel)
-        // nanti: pemain 'P' dari game.getPlayers() (Jevon)
+        for (PowerUp u : game.getPowerUpSpawner().getPowerUps()) {
+            if (u.isActive()) {
+                over.put(u.getPosition(), u.symbol());
+            }
+        }
+        for (Bomb b : game.getBombSystem().getBombs()) {
+            if (b.isActive()) {
+                over.put(b.getPosition(), b.symbol());
+            }
+        }
+        EnemyManager enemies = game.getEnemyManager();
+        if (enemies != null) {
+            for (Enemy e : enemies.getEnemies()) {
+                over.put(e.getPosition(), 'E');
+            }
+            Boss boss = enemies.getCurrentBoss();
+            if (boss != null) {
+                over.put(boss.getPosition(), 'B');
+            }
+        }
+        for (Player p : game.getPlayers()) {
+            if (p.isAlive() && !p.isWaitingRespawn()) {
+                over.put(p.getPosition(), p.symbol());
+            }
+        }
+        for (Position p : game.getBombSystem().getExplosionTiles()) {
+            over.put(p, '*');
+        }
+        if (enemies != null) {
+            // area serangan boss yang sedang aktif
+            for (Position p : enemies.getAttackTiles()) {
+                over.put(p, '*');
+            }
+            // peringatan serangan boss dan laser yang akan menyala
+            for (Position p : enemies.getWarningTiles()) {
+                over.put(p, '!');
+            }
+        }
         return over;
     }
 

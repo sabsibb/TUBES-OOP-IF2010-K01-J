@@ -6,7 +6,6 @@ import java.util.List;
 import nangorblast.core.GameState;
 import nangorblast.engine.Game;
 import nangorblast.engine.KeyMap;
-import nangorblast.engine.ScoreEntry;
 import nangorblast.world.MapLoader;
 
 // isi layar menu, pause, dan akhir permainan, serta membaca pilihan pemain
@@ -14,11 +13,10 @@ public class MenuScreen {
     private static final String CUSTOM_MAP_PATH = "config/maps/custom.txt";
     private static final String[] MAIN_OPTIONS = {
         "Start Game",
-        "Start Game (2 pemain)",
+        "Start Game (Co-op)",
         "Map Maker",
-        "Main di peta buatan sendiri",
+        "Play Custom Map",
         "How to Play",
-        "Skor tertinggi",
         "Exit"
     };
     private static final MenuAction[] MAIN_ACTIONS = {
@@ -27,14 +25,12 @@ public class MenuScreen {
         MenuAction.OPEN_MAP_MAKER,
         MenuAction.PLAY_CUSTOM_MAP,
         MenuAction.NONE,
-        MenuAction.NONE,
         MenuAction.EXIT
     };
     private static final int HOW_TO_PLAY_INDEX = 4;
-    private static final int HIGH_SCORES_INDEX = 5;
-    private static final String[] PAUSE_OPTIONS = {"Lanjutkan", "Restart", "Kembali ke menu utama"};
+    private static final String[] PAUSE_OPTIONS = {"Resume", "Restart", "Back to Main Menu"};
     private static final MenuAction[] PAUSE_ACTIONS = {MenuAction.RESUME, MenuAction.RESTART, MenuAction.BACK_TO_MENU};
-    private static final String[] RESULT_OPTIONS = {"Main lagi", "Kembali ke menu utama", "Exit"};
+    private static final String[] RESULT_OPTIONS = {"Play Again", "Back to Main Menu", "Exit"};
     private static final MenuAction[] RESULT_ACTIONS = {MenuAction.RESTART, MenuAction.BACK_TO_MENU, MenuAction.EXIT};
 
     private final MapMaker mapMaker = new MapMaker(MapLoader.createDefault());
@@ -69,7 +65,7 @@ public class MenuScreen {
                 page = MenuPage.MAIN;
                 inputError = null;
             } else {
-                inputError = "Tekan b atau ESC untuk kembali ke menu utama.";
+                inputError = "Press b or ESC to return to the main menu.";
             }
             return MenuAction.NONE;
         }
@@ -77,8 +73,6 @@ public class MenuScreen {
         boolean picked = inputError == null && (key == KeyMap.ENTER || Character.isDigit(key));
         if (picked && selected == HOW_TO_PLAY_INDEX) {
             page = MenuPage.HOW_TO_PLAY;
-        } else if (picked && selected == HIGH_SCORES_INDEX) {
-            page = MenuPage.HIGH_SCORES;
         } else if (a == MenuAction.OPEN_MAP_MAKER) {
             mapMaker.open(CUSTOM_MAP_PATH);
         }
@@ -105,7 +99,7 @@ public class MenuScreen {
             selected = key - '1';
             return pick(actions[selected]);
         }
-        inputError = "Pilihan tidak valid, masukkan angka 1-" + actions.length + ".";
+        inputError = "Invalid choice. Enter a number from 1 to " + actions.length + ".";
         return MenuAction.NONE;
     }
 
@@ -123,14 +117,12 @@ public class MenuScreen {
             case MENU:
                 if (page == MenuPage.HOW_TO_PLAY) {
                     lines = howToPlayLines();
-                } else if (page == MenuPage.HIGH_SCORES) {
-                    lines = highScoreLines(game);
                 } else {
                     lines = mainMenuLines();
                 }
                 game.getErrorMessage().ifPresent(msg -> {
                     lines.add("");
-                    lines.add("Peta tidak bisa dimuat: " + msg);
+                    lines.add("This branch failed inspection: " + msg);
                 });
                 break;
             case PAUSED:
@@ -157,56 +149,37 @@ public class MenuScreen {
     private List<String> mainMenuLines() {
         List<String> lines = new ArrayList<>();
         lines.add("=== NANGOR BLAST ===");
-        lines.add("Black Fortress");
+        lines.add("Beneath Nangor Falls, a hidden gem is going viral.");
         lines.add("");
         addOptions(lines, MAIN_OPTIONS);
         lines.add("");
-        lines.add("Pilih dengan angka, atau w/s lalu Enter.");
+        lines.add("Choose with a number, or w/s then Enter.");
         return lines;
     }
 
     private List<String> pauseLines() {
         List<String> lines = new ArrayList<>();
-        lines.add("=== PAUSE ===");
+        lines.add("=== COFFEE BREAK ===");
         addOptions(lines, PAUSE_OPTIONS);
         return lines;
     }
 
     private List<String> resultLines(Game game) {
         List<String> lines = new ArrayList<>();
-        lines.add(game.getGameState() == GameState.WIN ? "=== KAMU MENANG ===" : "=== KAMU KALAH ===");
-        // nanti: skor akhir dari game.getScore() (Jevon)
-        if (game.isNewHighScore()) {
-            lines.add("Skor baru masuk papan skor tertinggi!");
-        }
+        lines.add(game.getGameState() == GameState.WIN ? "=== PERMANENTLY CLOSED ===" : "=== BANNED FOR LIFE ===");
+        lines.add("Final score: " + game.getScore().getValue());
         lines.add("");
         addOptions(lines, RESULT_OPTIONS);
         return lines;
     }
 
-    private List<String> highScoreLines(Game game) {
-        List<String> lines = new ArrayList<>();
-        lines.add("=== SKOR TERTINGGI ===");
-        List<ScoreEntry> entries = game.getHighScoreBoard().getEntries();
-        if (entries.isEmpty()) {
-            lines.add("Belum ada skor.");
-        }
-        for (int i = 0; i < entries.size(); i++) {
-            ScoreEntry e = entries.get(i);
-            lines.add((i + 1) + ". " + e.score() + " (" + e.playerCount() + " pemain, " + e.date() + ")");
-        }
-        lines.add("");
-        lines.add("b: kembali");
-        return lines;
-    }
-
     private List<String> mapMakerLines() {
         List<String> lines = new ArrayList<>();
-        lines.add("=== MAP MAKER ===   brush: " + mapMaker.getBrush());
-        lines.add("geser: w a s d / panah   pasang: spasi / Enter");
-        lines.add("ganti brush: e   simpan: f   simpan lalu main: p");
-        lines.add("keluar: ESC");
-        lines.add("brush: . # D P E B X S G L");
+        lines.add("=== OPEN A NEW BRANCH ===   brush: " + mapMaker.getBrush());
+        lines.add("move: w a s d / arrows   place: space / Enter");
+        lines.add("next brush: e   save: f   route: r   save and play: p");
+        lines.add("leave: ESC");
+        lines.add("brushes: . # D P E B X S G L");
         if (mapMaker.getMessage() != null) {
             lines.add("");
             lines.add(mapMaker.getMessage());
@@ -217,19 +190,20 @@ public class MenuScreen {
     private List<String> howToPlayLines() {
         List<String> lines = new ArrayList<>();
         lines.add("=== HOW TO PLAY ===");
-        lines.add("Tujuan: kalahkan semua musuh, Cerberus, dan Altair,");
-        lines.add("lalu capai pintu keluar (X) sebelum waktu 300 detik habis.");
+        lines.add("The Black Fortress is the anomalies' viral hidden-gem cafe.");
+        lines.add("Uncle Frod wants it closed. Review-bomb every anomaly, beat");
+        lines.add("Cerberus and Altair, then reach the exit (X) within 300 s.");
         lines.add("");
-        lines.add("Pemain 1: w a s d gerak, b pasang bomb, e ganti bomb,");
-        lines.add("          q ledakkan, f tendang");
-        lines.add("Pemain 2: i j k l / panah gerak, n pasang bomb,");
-        lines.add("          m ganti bomb, u ledakkan, o tendang");
-        lines.add("Pause: p atau ESC");
+        lines.add("Player 1: w a s d move, b place bomb, e switch bomb,");
+        lines.add("          q detonate, f kick");
+        lines.add("Player 2: i j k l / arrows move, n place bomb,");
+        lines.add("          m switch bomb, u detonate, o kick");
+        lines.add("Pause: p or ESC");
         lines.add("");
-        lines.add("Injak switch (S) untuk membuka gate (G) dan mematikan");
-        lines.add("laser (L) selama 6 detik.");
+        lines.add("Ring the service bell (S) to drop every velvet rope (G) and");
+        lines.add("switch off the neon lasers (L) for 6 seconds.");
         lines.add("");
-        lines.add("b: kembali");
+        lines.add("b: back");
         return lines;
     }
 
