@@ -25,7 +25,7 @@ public abstract class Block {
     }
 
     // dipanggil saat block terkena ledakan, bernilai true kalau block hancur
-    public abstract boolean onHit(BombType type); // ini masih nunggu @jevon yah temen-temen
+    public abstract boolean onHit(BombType type); 
 
     public abstract char symbol();
 }
