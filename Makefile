@@ -1,39 +1,49 @@
-# Makefile Nangor Blast
-# make / make build : compile src/ ke out/
-# make run          : compile lalu jalankan
-# make clean        : hapus out/
-# Opsi: RELEASE=17 (versi Java), MAIN=nama.Main (kelas utama)
+# Nangor Blast - IF2010 K01 J
+# Butuh JDK 17+ dan jar di folder lib: lanterna, slf4j-api, slf4j-simple.
+# Di Windows jalankan lewat Git Bash atau WSL.
 
-JAVAC   ?= javac
-JAVA    ?= java
-SRC_DIR := src
-OUT_DIR := out
-LIB_DIR := lib
-MAIN    ?= Main
-# nanti diisi versi Java tim
-RELEASE ?=
+JAVAC := javac
+JAVA  := java
+SRC   := src
+BIN   := bin
+LIB   := lib
+MAIN  := nangorblast.Main
 
-# semua .jar di lib/ masuk classpath
-LIBS     := $(wildcard $(LIB_DIR)/*.jar)
-empty    :=
-space    := $(empty) $(empty)
-LIB_CP   := $(subst $(space),:,$(LIBS))
-CP       := $(OUT_DIR)$(if $(LIBS),:$(LIB_CP))
+ifeq ($(OS),Windows_NT)
+  SEP := ;
+else
+  SEP := :
+endif
 
-SOURCES  := $(shell find $(SRC_DIR) -name '*.java')
+SOURCES := $(shell find $(SRC) -name '*.java')
+CP      := $(BIN)$(SEP)$(LIB)/*
 
-.PHONY: all build compile run clean
+# log ditulis ke file, bukan ke layar, supaya tampilan terminal tidak berantakan
+LOG_LEVEL ?= info
+JVM_OPTS  := -Dorg.slf4j.simpleLogger.logFile=logs/nangor-blast.log \
+             -Dorg.slf4j.simpleLogger.defaultLogLevel=$(LOG_LEVEL) \
+             -Dorg.slf4j.simpleLogger.showThreadName=true \
+             -Dorg.slf4j.simpleLogger.showDateTime=true \
+             -Dorg.slf4j.simpleLogger.dateTimeFormat=HH:mm:ss.SSS
+
+.PHONY: all build run run-gui debug clean
 
 all: build
 
-build: compile
+build:
+	@mkdir -p $(BIN)
+	$(JAVAC) -encoding UTF-8 -Xlint:all -Xlint:-serial -d $(BIN) -cp "$(LIB)/*" $(SOURCES)
 
-compile: $(SOURCES)
-	@mkdir -p $(OUT_DIR)
-	$(JAVAC) $(if $(RELEASE),--release $(RELEASE)) -d $(OUT_DIR) -cp "$(CP)" $(SOURCES)
+run: build
+	@mkdir -p logs
+	$(JAVA) $(JVM_OPTS) -cp "$(CP)" $(MAIN)
 
-run: compile
-	$(JAVA) -cp "$(CP)" $(MAIN)
+run-gui: build
+	@mkdir -p logs
+	$(JAVA) $(JVM_OPTS) -cp "$(CP)" $(MAIN) --gui
+
+debug:
+	$(MAKE) run LOG_LEVEL=debug
 
 clean:
-	rm -rf $(OUT_DIR)
+	rm -rf $(BIN) logs

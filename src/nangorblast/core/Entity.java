@@ -1,10 +1,15 @@
-// kelas dasar benda yang punya posisi di grid
+package nangorblast.core;
+
+import java.util.Objects;
+
+/** Induk Player, Enemy, Bomb, dan Explosion. */
 public abstract class Entity implements Updatable {
+
     private Position position;
     private boolean active = true;
 
     protected Entity(Position start) {
-        this.position = start;
+        this.position = Objects.requireNonNull(start, "start");
     }
 
     public Position getPosition() {
@@ -12,7 +17,7 @@ public abstract class Entity implements Updatable {
     }
 
     protected void setPosition(Position p) {
-        this.position = p;
+        this.position = Objects.requireNonNull(p, "position");
     }
 
     public boolean isActive() {

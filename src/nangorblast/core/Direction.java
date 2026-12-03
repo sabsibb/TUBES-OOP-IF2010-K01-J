@@ -1,4 +1,5 @@
-// arah gerak di grid
+package nangorblast.core;
+
 public enum Direction {
     UP(-1, 0),
     DOWN(1, 0),
@@ -22,11 +23,11 @@ public enum Direction {
     }
 
     public Direction opposite() {
-        switch (this) {
-            case UP:    return DOWN;
-            case DOWN:  return UP;
-            case LEFT:  return RIGHT;
-            default:    return LEFT;
-        }
+        return switch (this) {
+            case UP -> DOWN;
+            case DOWN -> UP;
+            case LEFT -> RIGHT;
+            case RIGHT -> LEFT;
+        };
     }
 }
