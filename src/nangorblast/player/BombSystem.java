@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import nangorblast.core.Position;
+import nangorblast.enemy.Boss;
 import nangorblast.enemy.Enemy;
 import nangorblast.engine.Game;
 import nangorblast.world.GameMap;
@@ -177,12 +178,22 @@ public final class BombSystem {
                     p.takeDamage(e);
                 }
             }
-            for (Enemy enemy : game.getEnemyManager().getEnemies()) {
+            for (Enemy enemy : enemiesAndBoss(game)) {
                 if (enemy.isActive() && e.covers(enemy.getPosition()) && e.markHit(enemy)) {
                     enemy.takeDamage(e.getDamage());
                 }
             }
         }
+    }
+
+    // boss disimpan terpisah dari musuh biasa di EnemyManager, jadi harus ditambah sendiri
+    private List<Enemy> enemiesAndBoss(Game game) {
+        List<Enemy> all = new ArrayList<>(game.getEnemyManager().getEnemies());
+        Boss boss = game.getEnemyManager().getCurrentBoss();
+        if (boss != null) {
+            all.add(boss);
+        }
+        return all;
     }
 
     public boolean hasBombAt(Position p) {
