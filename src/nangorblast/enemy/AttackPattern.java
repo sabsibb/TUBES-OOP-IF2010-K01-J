@@ -8,6 +8,11 @@ import nangorblast.world.GameMap;
 public interface AttackPattern {
 
     String getName();
+
+    /**
+     * Kunci tile yang akan diserang. Dipanggil sekali saat Warning mulai dan tidak berubah
+     * sampai serangan selesai.
+     *
      * @param map    peta, untuk memeriksa Block yang menghentikan sinar
      * @param origin posisi Boss
      * @param target posisi Player (yang terdekat) saat Warning dimulai
