@@ -4,8 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import nangorblast.core.Position;
 import nangorblast.core.Updatable;
-import nangorblast.engine.Game;
-import nangorblast.player.Cerberus;   
+import nangorblast.engine.Game;   
 import nangorblast.world.GameMap;
 import nangorblast.world.Tile;
 
