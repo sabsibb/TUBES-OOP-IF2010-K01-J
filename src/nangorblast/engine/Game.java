@@ -1,6 +1,5 @@
 package nangorblast.engine;
 
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -55,21 +54,18 @@ public final class Game implements Updatable, Resettable {
     private Score score;
     private final GameTimer timer = new GameTimer();
     private GameState gameState = GameState.MENU;
-    private final HighScoreBoard highScoreBoard;
     private final Random random;
     private int playerCount = 1;
     private String mapPath = DEFAULT_MAP_PATH;
     private String errorMessage;
-    private boolean newHighScore;
     private volatile boolean exitRequested;
 
-    public Game(HighScoreBoard highScoreBoard) {
-        this(highScoreBoard, new Random());
+    public Game() {
+        this(new Random());
     }
 
     /** Random dari luar supaya hasil acak bisa diulang saat testing (pakai seed). */
-    public Game(HighScoreBoard highScoreBoard, Random random) {
-        this.highScoreBoard = Objects.requireNonNull(highScoreBoard, "highScoreBoard");
+    public Game(Random random) {
         this.random = Objects.requireNonNull(random, "random");
     }
 
@@ -157,7 +153,7 @@ public final class Game implements Updatable, Resettable {
         activePlayer(i).ifPresent(p -> bombSystem.kick(p, this));
     }
 
-    /** Dipakai Gate (Farrel) dan gerak bomb/player (Jevon). */
+    /** Dipakai Gate dan gerak bomb/player untuk tahu apakah sebuah tile sedang ditempati. */
     public boolean isOccupied(Position p) {
         Objects.requireNonNull(p, "position");
         if (currentMap == null) {
@@ -193,7 +189,6 @@ public final class Game implements Updatable, Resettable {
         playerCount = count;
         mapPath = path;
         errorMessage = null;
-        newHighScore = false;
 
         players.clear();
         Position spawn = map.getPlayerSpawn();
@@ -274,9 +269,7 @@ public final class Game implements Updatable, Resettable {
         }
         changeState(result);
 
-        int akhir = score.getValue();
-        newHighScore = akhir > 0 && highScoreBoard.submit(new ScoreEntry(akhir, playerCount, LocalDate.now()));
-        log.info("game selesai: {} ({}), skor {}{}", result, reason, akhir, newHighScore ? ", masuk papan skor" : "");
+        log.info("game selesai: {} ({}), skor {}", result, reason, score.getValue());
     }
 
     private Optional<Player> activePlayer(int i) {
@@ -345,10 +338,6 @@ public final class Game implements Updatable, Resettable {
         return gameState;
     }
 
-    public HighScoreBoard getHighScoreBoard() {
-        return highScoreBoard;
-    }
-
     public int getPlayerCount() {
         return playerCount;
     }
@@ -359,10 +348,6 @@ public final class Game implements Updatable, Resettable {
 
     public Optional<String> getErrorMessage() {
         return Optional.ofNullable(errorMessage);
-    }
-
-    public boolean isNewHighScore() {
-        return newHighScore;
     }
 
     public boolean isExitRequested() {
