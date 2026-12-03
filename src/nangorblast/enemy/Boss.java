@@ -10,28 +10,32 @@ import nangorblast.engine.Game;
 import nangorblast.player.Player;
 import nangorblast.player.ScoreSource;
 
-
+/**
+ * Kerangka boss (F05.3.1) untuk Cerberus dan Altair.
+ * B05: siklus serang memakai State pattern (BossCycleState); Boss bergantung
+ * pada interface AttackPattern dan BossCycleState, bukan kelas konkret.
+ */
 public abstract class Boss extends Enemy {
 
-    private static final double WARNING_TIME = 1.0;
-    private static final double COOLDOWN_TIME = 5.0;
-    private static final double VULNERABLE_TIME = 4.0;
+    static final double WARNING_TIME = 1.0;
+    static final double COOLDOWN_TIME = 5.0;
+    static final double VULNERABLE_TIME = 4.0;
 
     private final int maxHealth;
     private int currentPhase = 1;
     private Direction direction = Direction.DOWN;
-    private AttackPattern attackPattern;            
-    private AttackPattern lastPattern;              
-    private BossState state = BossState.COOLDOWN;
-    private double stateTimer = COOLDOWN_TIME;      
+    private AttackPattern attackPattern;
+    private AttackPattern lastPattern;
+    private BossCycleState cycle;
     private boolean vulnerable = false;
-    private int activationId = 0;                   
-    private Object attackSource = new Object();     
+    private int activationId = 0;
+    private Object attackSource = new Object();
     private final Set<Player> hitPlayers = new HashSet<>();
 
     protected Boss(Position start, int maxHealth, Game game) {
-        super(start, maxHealth, 0.0, ScoreSource.TWIN_BOSS, game);   
+        super(start, maxHealth, 0.0, ScoreSource.TWIN_BOSS, game);
         this.maxHealth = maxHealth;
+        changeState(new CooldownState(false));
     }
 
     protected abstract List<AttackPattern> patternsForPhase(int phase);
@@ -41,11 +45,7 @@ public abstract class Boss extends Enemy {
         if (!isActive()) {
             return;
         }
-        switch (state) {
-            case COOLDOWN -> updateCooldown(dt);
-            case WARNING -> updateWarning(dt);
-            case ATTACKING -> updateAttacking(dt);
-        }
+        cycle.update(this, dt);
     }
 
     @Override
@@ -57,60 +57,63 @@ public abstract class Boss extends Enemy {
         updatePhase();
     }
 
-    private void updateCooldown(double dt) {
-        stateTimer -= dt;
-        if (vulnerable && COOLDOWN_TIME - stateTimer >= VULNERABLE_TIME) {
-            vulnerable = false;
-        }
-        if (stateTimer <= 0) {
-            startWarning();
-        }
+    // ---- dipakai oleh kelas state (package-private) ----
+
+    void changeState(BossCycleState next) {
+        this.cycle = next;
+        next.enter(this);
     }
 
-    private void updateWarning(double dt) {
-        stateTimer -= dt;
-        if (stateTimer <= 0) {
-            startAttack();
-        }
+    void setVulnerable(boolean v) {
+        this.vulnerable = v;
     }
 
-    private void updateAttacking(double dt) {
-        stateTimer -= dt;
-        damagePlayersInArea();
-        if (stateTimer <= 0) {
-            startCooldown();
-        }
-    }
-
-    private void startWarning() {
+    /** @return false bila tidak ada pemain hidup yang bisa dijadikan target. */
+    boolean beginWarning() {
         Player target = findNearestPlayer();
         if (target == null) {
-            return;   
+            return false;
         }
         vulnerable = false;
         attackPattern = chooseNextPattern();
         direction = directionToward(getPosition(), target.getPosition());
         attackPattern.lockTarget(game.getCurrentMap(), getPosition(), target.getPosition(), currentPhase);
-        state = BossState.WARNING;
-        stateTimer = WARNING_TIME;
+        return true;
     }
 
-    private void startAttack() {
-        state = BossState.ATTACKING;
-        stateTimer = attackPattern.getActiveDuration();
+    /** @return durasi serangan aktif (detik). */
+    double beginAttack() {
         activationId++;
         attackSource = new Object();
         hitPlayers.clear();
         damagePlayersInArea();
+        return attackPattern.getActiveDuration();
     }
 
-    private void startCooldown() {
-        state = BossState.COOLDOWN;
-        stateTimer = COOLDOWN_TIME;
-        vulnerable = attackPattern.triggersVulnerability();
+    /** @return true bila boss rentan pada cooldown berikutnya. */
+    boolean finishAttack() {
+        boolean vulnerableNext = attackPattern.triggersVulnerability();
         lastPattern = attackPattern;
         attackPattern = null;
+        return vulnerableNext;
     }
+
+    void damagePlayersInArea() {
+        if (attackPattern == null) {
+            return;
+        }
+        List<Position> area = attackPattern.getTargetTiles();
+        for (Player p : game.getPlayers()) {
+            if (!p.isAlive() || hitPlayers.contains(p)) {
+                continue;
+            }
+            if (area.contains(p.getPosition()) && p.takeDamage(attackSource)) {
+                hitPlayers.add(p);
+            }
+        }
+    }
+
+    // ---- internal ----
 
     private AttackPattern chooseNextPattern() {
         List<AttackPattern> candidates = new ArrayList<>(patternsForPhase(currentPhase));
@@ -121,18 +124,6 @@ public abstract class Boss extends Enemy {
             candidates.remove(lastPattern);
         }
         return candidates.get(game.getRandom().nextInt(candidates.size()));
-    }
-
-    private void damagePlayersInArea() {
-        List<Position> area = attackPattern.getTargetTiles();
-        for (Player p : game.getPlayers()) {
-            if (!p.isAlive() || hitPlayers.contains(p)) {
-                continue;
-            }
-            if (area.contains(p.getPosition()) && p.takeDamage(attackSource)) {
-                hitPlayers.add(p);
-            }
-        }
     }
 
     private void updatePhase() {
@@ -149,6 +140,8 @@ public abstract class Boss extends Enemy {
         }
         return dc >= 0 ? Direction.RIGHT : Direction.LEFT;
     }
+
+    // ---- getter ----
 
     public boolean isVulnerable() {
         return vulnerable;
@@ -167,7 +160,7 @@ public abstract class Boss extends Enemy {
     }
 
     public BossState getState() {
-        return state;
+        return cycle.id();
     }
 
     public int getActivationId() {
@@ -175,14 +168,14 @@ public abstract class Boss extends Enemy {
     }
 
     public List<Position> getWarningTiles() {
-        if (isActive() && state == BossState.WARNING && attackPattern != null) {
+        if (isActive() && cycle.id() == BossState.WARNING && attackPattern != null) {
             return List.copyOf(attackPattern.getTargetTiles());
         }
         return List.of();
     }
 
     public List<Position> getAttackTiles() {
-        if (isActive() && state == BossState.ATTACKING && attackPattern != null) {
+        if (isActive() && cycle.id() == BossState.ATTACKING && attackPattern != null) {
             return List.copyOf(attackPattern.getTargetTiles());
         }
         return List.of();
