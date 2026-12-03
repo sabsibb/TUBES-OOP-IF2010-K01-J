@@ -1,8 +1,8 @@
 # Nangor Blast
 
-Game Bomberman yang kami buat dengan Java untuk Tugas Besar IF2010 Pemrograman Berorientasi Objek 2026 (ITB), kelompok K01-J. Map yang kami kerjakan adalah tipe E, The Black Fortress.
+Game Bomberman ini dibuat menggunakan Java untuk Tugas Besar IF2010 Pemrograman Berorientasi Objek. Kelompok K01-J menggunakan map tipe E, yaitu The Black Fortress.
 
-Pemain memasang bom untuk mengalahkan 5 musuh dan 2 boss (Cerberus, lalu Altair), kemudian keluar lewat pintu sebelum waktu 300 detik habis. Game bisa dijalankan di terminal atau di GUI.
+Pemain harus memasang bom untuk mengalahkan 5 musuh dan 2 boss, yaitu Cerberus dan Altair. Setelah itu, pemain harus menemukan pintu keluar dalam waktu 300 detik. Game ini bisa dimainkan melalui terminal maupun GUI.
 
 ## Kebutuhan
 
@@ -29,13 +29,11 @@ javac -encoding UTF-8 -d bin -cp "lib/*" (Get-ChildItem src -Recurse -Filter *.j
 java "-Dorg.slf4j.simpleLogger.logFile=logs/nangor-blast.log" -cp "bin;lib/*" nangorblast.Main --gui
 ```
 
-Hapus `--gui` kalau mau versi terminal. Di Windows lebih enak pakai `--gui`. Di Linux atau macOS, ganti `;` di classpath dengan `:`.
-
-Log game disimpan di `logs/nangor-blast.log`, tidak ditampilkan di layar.
+Hapus `--gui` untuk menjalankan versi terminal. Di Windows disarankan memakai `--gui`. Di Linux atau macOS, ganti `;` pada classpath dengan `:`.
 
 ## Kontrol
 
-Di menu, ketik angka pilihan atau pakai `W`/`S` (atau panah) lalu Enter.
+Di menu, ketik angka pilihan atau gunakan `W`/`S` (atau panah) lalu Enter.
 
 | Aksi | Pemain 1 | Pemain 2 (co-op) |
 |---|---|---|
@@ -46,17 +44,17 @@ Di menu, ketik angka pilihan atau pakai `W`/`S` (atau panah) lalu Enter.
 | Tendang bom | F | O |
 | Pause | P atau ESC | P atau ESC |
 
-Co-op dimainkan berdua di satu keyboard. Kalau dua tombol yang ditekan bersamaan tidak terbaca, itu batasan keyboard atau sistem operasinya.
+Mode co-op dimainkan berdua pada satu keyboard. Jika dua tombol yang ditekan bersamaan tidak terbaca, hal itu merupakan batasan keyboard atau sistem operasi.
 
-Map Maker ada di menu utama. Tombolnya: `W A S D` gerak, `Spasi` pasang, `E` ganti brush, `F` simpan dan lihat rute tercepat, `R` ganti rute, `P` simpan lalu main, `ESC` keluar. Peta cuma bisa disimpan kalau lolos validasi.
+Map Maker dibuka dari menu utama. Tombolnya: `W A S D` untuk gerak, `Spasi` untuk memasang, `E` untuk ganti brush, `F` untuk menyimpan dan melihat rute tercepat, `R` untuk ganti rute, `P` untuk menyimpan lalu bermain, dan `ESC` untuk keluar. Peta hanya dapat disimpan jika lolos validasi.
 
-## Cara Main Singkat
+## Cara Bermain
 
-- Awalnya ada 3 nyawa (maksimal 5), 1 bom, dan jangkauan ledakan 1.
-- Block `D` bisa dihancurkan dan punya peluang 30% menjatuhkan power-up: Bomb Up, Fire Up, Speed Up, Remote Detonator, atau Heart.
-- Injak Switch untuk membuka Gate dan mematikan Laser Trap selama 6 detik. Sebelum laser menyala lagi ada peringatan 1 detik.
-- Boss cuma bisa dilukai selama 4 detik pertama setelah selesai menyerang.
-- Skor: 100 per musuh biasa, 250 per boss, plus bonus 100 per nyawa sisa dan 10 per detik sisa.
+- Pemain mulai dengan 3 nyawa (maksimal 5), 1 bom, dan jangkauan ledakan 1.
+- Block `D` dapat dihancurkan dan punya peluang 30% menjatuhkan power-up: Bomb Up, Fire Up, Speed Up, Remote Detonator, atau Heart.
+- Switch yang diinjak membuka Gate dan mematikan Laser Trap selama 6 detik. Sebelum laser menyala lagi ada peringatan selama 1 detik.
+- Boss hanya bisa dilukai selama 4 detik pertama setelah selesai menyerang.
+- Skor: 100 per musuh biasa, 250 per boss, ditambah bonus 100 per nyawa sisa dan 10 per detik sisa.
 
 ## Pembagian Tugas
 
@@ -67,27 +65,23 @@ Map Maker ada di menu utama. Tombolnya: `W A S D` gerak, `Spasi` pasang, `E` gan
 | Jevon | C, Player dan Bomb | Player, Bomb, Explosion, PowerUp, Score, boss Cerberus |
 | Farrel | D, Enemy dan Boss | Enemy, Boss, Altair, Switch, Gate, Laser Trap |
 
-## Fitur
+## Fitur yang Sudah Selesai
 
-Yang bertanda [x] sudah jadi.
+- F00 Inisialisasi, validasi map, dan restart
+- F01 Player
+- F02 Bomb
+- F03 Explosion
+- F04 Block (Indestructible dan Destructible)
+- F05 Enemy dan Boss
+- F06 Power-Up
+- F07 Map dan mekanisme Black Fortress
+- F08 Score
+- F09 Game flow (menu, pause, game over)
+- B01 GUI dengan Swing
+- B02 Bomb Kick
+- B03 Map Maker
+- B04 Local Co-op
+- B05 Design Pattern: Command, Factory, Strategy, State, dan Template Method
+- BXX Rute tercepat di Map Maker: setelah peta disimpan, Map Maker menghitung rute tercepat ke pintu keluar dan ke boss dengan algoritma Dijkstra, termasuk Gate dan Laser Trap
 
-- [x] F00 Inisialisasi, validasi map, restart
-- [x] F01 Player
-- [x] F02 Bomb
-- [x] F03 Explosion
-- [x] F04 Block (Indestructible dan Destructible)
-- [x] F05 Enemy dan Boss
-- [x] F06 Power-Up
-- [x] F07 Map dan mekanisme Black Fortress
-- [x] F08 Score
-- [x] F09 Game flow (menu, pause, game over)
-- [x] B01 GUI dengan Swing
-- [x] B02 Bomb Kick
-- [x] B03 Map Maker
-- [x] B04 Local Co-op
-- [x] B05 Design Pattern (Command, Factory, Strategy, State, Template Method)
-- [x] BXX Rute tercepat di Map Maker
-
-Reinforced Block, Water, Lava, dan Ice Tile tidak kami buat karena dipakai di map lain, bukan map E.
-
-BXX: Map Maker bisa menghitung rute tercepat ke pintu keluar dan ke boss (algoritma Dijkstra, sudah memperhitungkan Gate dan Laser Trap). Hasilnya dipakai juga untuk memastikan peta bisa diselesaikan.
+Reinforced Block, Water, Lava, dan Ice Tile tidak diimplementasikan karena hanya digunakan pada map lain, bukan map E.
