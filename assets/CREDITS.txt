@@ -12,7 +12,7 @@ Struktur folder (satu file PNG per gambar / per frame animasi):
   fonts/   font teks GUI (PressStart2P-Regular.ttf)
 
 Sumber:
-  0x72 - 16x16 DungeonTileset II v1.7    https://0x72.itch.io/dungeontileset-ii
+  0x72 - 16x16 DungeonTileset II v1.7     https://0x72.itch.io/dungeontileset-ii
          (player, enemy kecuali altair, tiles, item bom/power-up, ui heart/skull/chest)
   Reaktori - Debts in the Depths          https://reaktori.itch.io/debts-in-the-depths-asset-pack
          (scenes naga/lava, item ledakan, ui score_gold/gold_pile/ghost/cursor)
