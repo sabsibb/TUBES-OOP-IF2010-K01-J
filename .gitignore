@@ -1,5 +1,17 @@
+# hasil build dan log
+bin/
 out/
+logs/
 *.class
+
+# peta buatan pemain (dibuat Map Maker saat dijalankan)
+config/maps/custom.txt
+
+# file sementara
+config/*.tmp
+*.zip
+
+# IDE
 .idea/
 .vscode/
 *.iml

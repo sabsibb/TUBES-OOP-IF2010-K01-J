@@ -1,0 +1,23 @@
+Nangor Blast - asset GUI
+Semua gambar berlisensi CC0 (Creative Commons Zero v1.0): bebas dipakai, diubah, dan dibagikan.
+
+Struktur folder (satu file PNG per gambar / per frame animasi):
+  player/  pemain 1 (wizard) dan pemain 2 (knight), animasi idle_anim_f0-3 dan run_anim_f0-3
+  enemy/   iblis kecil (chort, imp, wogol), cerberus, altair
+  tiles/   floor, wall, crate, exit, switch_on/off, gate_open/closed, laser_on/off, warning
+  item/    bom (normal, pumped, remote), power-up, ledakan
+  ui/      ikon bar atas dan hiasan dialog (heart, flame, score_gold, skull, chest, gold_pile, ghost, cursor)
+  scenes/  latar menu (menu_bg, menu_fg), naga (dragon_f0-5), lava (lava_f0-2)
+  forge/   tile Kenney untuk Map Maker
+  fonts/   font teks GUI (PressStart2P-Regular.ttf)
+
+Sumber:
+  0x72 - 16x16 DungeonTileset II v1.7     https://0x72.itch.io/dungeontileset-ii
+         (player, enemy kecuali altair, tiles, item bom/power-up, ui heart/skull/chest)
+  Reaktori - Debts in the Depths          https://reaktori.itch.io/debts-in-the-depths-asset-pack
+         (scenes naga/lava, item ledakan, ui score_gold/gold_pile/ghost/cursor)
+  Kenney - Tiny Dungeon                   https://kenney.nl/assets/tiny-dungeon   (forge, lihat forge/Kenney-License.txt)
+  CodeMan38 - Press Start 2P (font)       https://fonts.google.com/specimen/Press+Start+2P
+         lisensi SIL Open Font License 1.1, lihat fonts/OFL.txt
+  Modifikasi tim: enemy/altair (recolor cerberus), item/bomb_pumped & bomb_remote (recolor bom),
+         ui/flame, tiles/warning, scenes/menu_bg & menu_fg (disusun dari aset Debts, lihat tools/menu_scene.py)
